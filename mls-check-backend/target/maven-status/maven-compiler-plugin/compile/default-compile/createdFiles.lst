@@ -1,6 +1,7 @@
 com\mls\check\common\GlobalExceptionHandler.class
 com\mls\check\MlsCheckApplication.class
 com\mls\check\common\BusinessException.class
+com\mls\check\config\RestTemplateConfig.class
 com\mls\check\config\CorsConfig.class
 com\mls\check\controller\WorkRecordController.class
 com\mls\check\mapper\SystemParamMapper.class
@@ -18,10 +19,14 @@ com\mls\check\service\impl\WorkRecordServiceImpl.class
 com\mls\check\entity\Employee.class
 com\mls\check\service\SystemParamService.class
 com\mls\check\mapper\WorkRecordMapper.class
+com\mls\check\service\FeatureExtractionService.class
 com\mls\check\dto\WorkRecordVO.class
 com\mls\check\entity\SystemParam.class
+com\mls\check\service\impl\FeatureExtractionServiceImpl$1.class
 com\mls\check\service\EmployeeService.class
+com\mls\check\service\impl\FeatureExtractionServiceImpl.class
 com\mls\check\service\impl\SystemParamServiceImpl.class
+com\mls\check\mapper\DataVectorMapper.class
 com\mls\check\common\Result.class
 com\mls\check\controller\AuthController.class
 com\mls\check\config\MyBatisPlusConfig.class
@@ -30,6 +35,7 @@ com\mls\check\service\impl\FileServiceImpl.class
 com\mls\check\controller\SystemParamController.class
 com\mls\check\service\impl\EmployeeServiceImpl.class
 com\mls\check\controller\FileController.class
+com\mls\check\entity\DataVector.class
 com\mls\check\common\ResultCode.class
 com\mls\check\dto\WorkRecordDTO.class
 com\mls\check\config\WebMvcConfig.class

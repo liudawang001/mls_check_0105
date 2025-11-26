@@ -42,8 +42,7 @@ const form = reactive({
   difficulty: '',
   customer: '',
   orderType: '',
-  remark: '',
-  otherWorkContent: ''
+  remark: ''
 })
 
 // 表单验证规则
@@ -96,7 +95,6 @@ function resetForm() {
   form.customer = ''
   form.orderType = ''
   form.remark = ''
-  form.otherWorkContent = ''
   imageFile.value = null
   imagePreviewUrl.value = ''
 }
@@ -132,11 +130,8 @@ function handleClose() {
  * 提交表单
  */
 async function handleSubmit() {
-  // 判断任务类型
-  const isOtherWork = form.otherWorkContent && form.otherWorkContent.trim() !== ''
-  
-  // 如果是普通任务，需要验证图片
-  if (!isOtherWork && !imageFile.value) {
+  // 验证图片（必填）
+  if (!imageFile.value) {
     ElMessage.warning('请上传图片')
     return
   }
@@ -147,20 +142,13 @@ async function handleSubmit() {
     const formData = new FormData()
     formData.append('employeeId', userStore.employeeId)
     formData.append('workDate', form.workDate)
-    
-    if (isOtherWork) {
-      formData.append('isOtherWork', 1)
-      formData.append('otherWorkContent', form.otherWorkContent)
-    } else {
-      formData.append('isOtherWork', 0)
-      formData.append('image', imageFile.value)
-      if (form.patternType) formData.append('patternType', form.patternType)
-      if (form.processType) formData.append('processType', form.processType)
-      if (form.difficulty) formData.append('difficulty', form.difficulty)
-      if (form.customer) formData.append('customer', form.customer)
-      if (form.orderType) formData.append('orderType', form.orderType)
-    }
-    
+    formData.append('isOtherWork', 0)
+    formData.append('image', imageFile.value)
+    if (form.patternType) formData.append('patternType', form.patternType)
+    if (form.processType) formData.append('processType', form.processType)
+    if (form.difficulty) formData.append('difficulty', form.difficulty)
+    if (form.customer) formData.append('customer', form.customer)
+    if (form.orderType) formData.append('orderType', form.orderType)
     if (form.remark) formData.append('remark', form.remark)
 
     await workRecordStore.addRecord(formData)
@@ -344,25 +332,6 @@ async function handleSubmit() {
           />
         </el-form-item>
       </div>
-
-      <!-- 其他任务区块 -->
-      <div class="form-section other-work-section">
-        <div class="section-title">
-          <el-icon><Document /></el-icon>
-          <span>其他任务</span>
-          <el-tag size="small" type="warning" class="optional-tag">填写后作为其他任务提交</el-tag>
-        </div>
-        <el-form-item label="">
-          <el-input
-            v-model="form.otherWorkContent"
-            type="textarea"
-            :rows="3"
-            placeholder="如有其他工作内容请在此填写（填写后将作为其他任务提交，无需上传图片）"
-            show-word-limit
-            maxlength="500"
-          />
-        </el-form-item>
-      </div>
     </el-form>
 
     <template #footer>
@@ -458,15 +427,6 @@ async function handleSubmit() {
 
   &:last-child {
     margin-bottom: 0;
-  }
-}
-
-.other-work-section {
-  background: #fffbf0;
-  border-color: #ffeeba;
-
-  &:hover {
-    border-color: #ffc107;
   }
 }
 

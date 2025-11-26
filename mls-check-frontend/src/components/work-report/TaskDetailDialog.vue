@@ -709,6 +709,7 @@ function getDifficultyTagType(difficulty) {
     gap: 8px;
     opacity: 0;
     transition: opacity 0.3s ease;
+    pointer-events: none; // 允许点击事件穿透到下方的el-image
 
     .el-icon {
       font-size: 32px;

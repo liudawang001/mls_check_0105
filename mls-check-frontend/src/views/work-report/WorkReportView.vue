@@ -12,6 +12,7 @@ import { useWorkRecordStore } from '@/stores/workRecord'
 import TaskCard from '@/components/work-report/TaskCard.vue'
 import OtherWorkCard from '@/components/work-report/OtherWorkCard.vue'
 import AddTaskDialog from '@/components/work-report/AddTaskDialog.vue'
+import AddOtherWorkDialog from '@/components/work-report/AddOtherWorkDialog.vue'
 import TaskDetailDialog from '@/components/work-report/TaskDetailDialog.vue'
 
 const userStore = useUserStore()
@@ -22,6 +23,9 @@ const selectedDate = ref(new Date())
 
 // 新增任务弹窗
 const addDialogVisible = ref(false)
+
+// 新增其他工作弹窗
+const addOtherWorkDialogVisible = ref(false)
 
 // 详情弹窗
 const detailDialogVisible = ref(false)
@@ -67,11 +71,27 @@ function openAddDialog() {
 }
 
 /**
+ * 打开新增其他工作弹窗
+ */
+function openAddOtherWorkDialog() {
+  addOtherWorkDialogVisible.value = true
+}
+
+/**
  * 新增成功回调
  */
 function onAddSuccess() {
   addDialogVisible.value = false
   ElMessage.success('任务添加成功')
+  loadRecords()
+}
+
+/**
+ * 新增其他工作成功回调
+ */
+function onAddOtherWorkSuccess() {
+  addOtherWorkDialogVisible.value = false
+  ElMessage.success('其他工作添加成功')
   loadRecords()
 }
 
@@ -135,6 +155,11 @@ onMounted(async () => {
           <el-button type="primary" class="add-task-btn" @click="openAddDialog">
             <el-icon><Plus /></el-icon>
             新增任务
+          </el-button>
+          <!-- 新增其他工作按钮 -->
+          <el-button type="primary" class="add-other-btn" @click="openAddOtherWorkDialog">
+            <el-icon><Document /></el-icon>
+            其他工作
           </el-button>
         </div>
       </div>
@@ -215,6 +240,13 @@ onMounted(async () => {
       v-model:visible="addDialogVisible"
       :work-date="selectedDateStr"
       @success="onAddSuccess"
+    />
+
+    <!-- 新增其他工作弹窗 -->
+    <AddOtherWorkDialog
+      v-model:visible="addOtherWorkDialogVisible"
+      :work-date="selectedDateStr"
+      @success="onAddOtherWorkSuccess"
     />
 
     <!-- 任务详情弹窗 -->
@@ -358,6 +390,35 @@ onMounted(async () => {
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
     background: white;
     color: #764ba2;
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
+
+  .el-icon {
+    margin-right: 6px;
+    font-size: 16px;
+  }
+}
+
+// 新增其他工作按钮
+.add-other-btn {
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.3);
+    border-color: white;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   }
 
   &:active {
