@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mls.check.mapper.WorkRecordMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.mls.check.entity.WorkRecord">
+        <id column="record_id" jdbcType="INTEGER" property="recordId" />
+        <result column="employee_id" jdbcType="INTEGER" property="employeeId" />
+        <result column="work_date" jdbcType="DATE" property="workDate" />
+        <result column="is_other_work" jdbcType="TINYINT" property="isOtherWork" />
+        <result column="other_work_content" jdbcType="VARCHAR" property="otherWorkContent" />
+        <result column="image_name" jdbcType="VARCHAR" property="imageName" />
+        <result column="image_path" jdbcType="VARCHAR" property="imagePath" />
+        <result column="difficulty" jdbcType="DECIMAL" property="difficulty" />
+        <result column="customer" jdbcType="VARCHAR" property="customer" />
+        <result column="order_type" jdbcType="VARCHAR" property="orderType" />
+        <result column="pattern_type" jdbcType="VARCHAR" property="patternType" />
+        <result column="process_type" jdbcType="VARCHAR" property="processType" />
+        <result column="remark" jdbcType="VARCHAR" property="remark" />
+        <result column="is_approved" jdbcType="TINYINT" property="isApproved" />
+        <result column="approved_by" jdbcType="INTEGER" property="approvedBy" />
+        <result column="approved_at" jdbcType="TIMESTAMP" property="approvedAt" />
+        <result column="created_at" jdbcType="TIMESTAMP" property="createdAt" />
+        <result column="updated_at" jdbcType="TIMESTAMP" property="updatedAt" />
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        record_id, employee_id, work_date, is_other_work, other_work_content,
+        image_name, image_path, difficulty, customer, order_type, pattern_type,
+        process_type, remark, is_approved, approved_by, approved_at, created_at, updated_at
+    </sql>
+
+    <!-- 查询指定日期的日报列表（用于审核） -->
+    <select id="selectDailyReports" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM work_records
+        WHERE work_date = #{workDate}
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        <if test="isApproved != null">
+            AND is_approved = #{isApproved}
+        </if>
+        ORDER BY is_approved ASC, created_at DESC
+    </select>
+
+    <!-- 查询日期区间内的任务记录（不包括其他工作） -->
+    <select id="selectByDateRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM work_records
+        WHERE work_date BETWEEN #{startDate} AND #{endDate}
+        AND is_other_work = 0
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        ORDER BY employee_id, work_date DESC
+    </select>
+
+</mapper>
+

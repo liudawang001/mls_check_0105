@@ -2,20 +2,42 @@
 /**
  * 左侧菜单栏组件
  */
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
 const router = useRouter()
 
-// 菜单项配置
-const menuItems = [
+// 获取当前用户信息
+const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+const userRole = userInfo.role || 'employee'
+
+// 所有菜单项配置
+const allMenuItems = [
   {
     index: '/work-report',
     title: '工作汇报',
-    icon: 'Document'
+    icon: 'Document',
+    roles: ['employee', 'manager', 'admin'] // 所有角色都可见
+  },
+  {
+    index: '/daily-approval',
+    title: '日报审核',
+    icon: 'CircleCheck',
+    roles: ['manager', 'admin'] // 仅主管和管理员可见
+  },
+  {
+    index: '/work-statistics',
+    title: '工作统计',
+    icon: 'DataAnalysis',
+    roles: ['manager', 'admin'] // 仅主管和管理员可见
   }
 ]
+
+// 根据角色过滤菜单项
+const menuItems = computed(() => {
+  return allMenuItems.filter(item => item.roles.includes(userRole))
+})
 
 // 当前激活的菜单
 const activeMenu = ref(route.path)

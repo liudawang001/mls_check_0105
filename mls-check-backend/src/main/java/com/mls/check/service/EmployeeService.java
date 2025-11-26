@@ -1,6 +1,9 @@
 package com.mls.check.service;
 
+import com.mls.check.dto.EmployeeVO;
 import com.mls.check.entity.Employee;
+
+import java.util.List;
 
 /**
  * 员工服务接口
@@ -21,10 +24,18 @@ public interface EmployeeService {
 
     /**
      * 根据登录账号查询员工信息
-     * 
+     *
      * @param loginAccount 登录账号
      * @return 员工信息
      */
     Employee getByLoginAccount(String loginAccount);
+
+    /**
+     * 获取员工列表
+     *
+     * @param isActive 是否启用（可选）
+     * @return 员工列表
+     */
+    List<EmployeeVO> getEmployeeList(Integer isActive);
 }
 

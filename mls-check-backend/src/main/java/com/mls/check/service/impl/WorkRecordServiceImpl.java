@@ -141,6 +141,11 @@ public class WorkRecordServiceImpl implements WorkRecordService {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "工作记录不存在");
         }
 
+        // 检查审核状态：已审核的记录不允许修改
+        if (existingRecord.getIsApproved() != null && existingRecord.getIsApproved() == 1) {
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "已审核的记录不允许修改");
+        }
+
         // 保存旧图片名称，用于后续删除特征数据
         String oldImageName = existingRecord.getImageName();
         String newImageName = null;
@@ -215,6 +220,11 @@ public class WorkRecordServiceImpl implements WorkRecordService {
         WorkRecord record = workRecordMapper.selectById(recordId);
         if (record == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "工作记录不存在");
+        }
+
+        // 检查审核状态：已审核的记录不允许删除
+        if (record.getIsApproved() != null && record.getIsApproved() == 1) {
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "已审核的记录不允许删除");
         }
 
         // 保存图片名称，用于后续删除特征数据

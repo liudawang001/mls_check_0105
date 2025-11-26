@@ -17,6 +17,10 @@ const props = defineProps({
   workDate: {
     type: String,
     default: ''
+  },
+  editData: {
+    type: Object,
+    default: null  // 编辑数据，如果有值则为编辑模式
   }
 })
 
@@ -62,6 +66,12 @@ const workDateStr = computed(() => {
   return props.workDate || todayStr.value
 })
 
+// 是否为编辑模式
+const isEditMode = computed(() => !!props.editData)
+
+// 弹窗标题
+const dialogTitle = computed(() => isEditMode.value ? '编辑其他工作' : '新增其他工作')
+
 // 监听弹窗打开，初始化表单
 watch(() => props.visible, (val) => {
   if (val) {
@@ -73,8 +83,15 @@ watch(() => props.visible, (val) => {
  * 重置表单
  */
 function resetForm() {
-  form.value.workDate = workDateStr.value
-  form.value.otherWorkContent = ''
+  if (isEditMode.value && props.editData) {
+    // 编辑模式：填充现有数据
+    form.value.workDate = props.editData.workDate || workDateStr.value
+    form.value.otherWorkContent = props.editData.otherWorkContent || ''
+  } else {
+    // 新增模式：清空表单
+    form.value.workDate = workDateStr.value
+    form.value.otherWorkContent = ''
+  }
   formRef.value?.clearValidate()
 }
 
@@ -102,10 +119,21 @@ async function handleSubmit() {
     formData.append('isOtherWork', 1)
     formData.append('otherWorkContent', form.value.otherWorkContent)
 
-    await workRecordStore.addRecord(formData)
+    if (isEditMode.value) {
+      // 编辑模式：调用更新接口
+      await workRecordStore.editRecord(props.editData.recordId, formData)
+      ElMessage.success('修改成功')
+    } else {
+      // 新增模式：调用新增接口
+      await workRecordStore.addRecord(formData)
+      ElMessage.success('新增成功')
+    }
+
     emit('success')
+    handleClose()
   } catch (error) {
     console.error('提交失败:', error)
+    ElMessage.error(isEditMode.value ? '修改失败' : '新增失败')
   } finally {
     submitting.value = false
   }
@@ -130,8 +158,8 @@ async function handleSubmit() {
           <el-icon><Document /></el-icon>
         </div>
         <div class="header-text">
-          <h3>新增其他工作</h3>
-          <p>记录其他类型的工作内容</p>
+          <h3>{{ dialogTitle }}</h3>
+          <p>{{ isEditMode ? '修改其他工作内容' : '记录其他类型的工作内容' }}</p>
         </div>
         <el-button class="close-btn" :icon="Close" circle @click="handleClose" />
       </div>

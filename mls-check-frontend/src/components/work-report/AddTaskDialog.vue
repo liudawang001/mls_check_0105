@@ -17,6 +17,10 @@ const props = defineProps({
   workDate: {
     type: String,
     default: ''  // 格式：yyyy-MM-dd，为空时使用当天日期
+  },
+  editData: {
+    type: Object,
+    default: null  // 编辑数据，如果有值则为编辑模式
   }
 })
 
@@ -49,6 +53,15 @@ const form = reactive({
 const rules = {
   workDate: [
     { required: true, message: '请选择工作日期', trigger: 'change' }
+  ],
+  patternType: [
+    { required: true, message: '请选择类型', trigger: 'change' }
+  ],
+  processType: [
+    { required: true, message: '请选择工艺', trigger: 'change' }
+  ],
+  difficulty: [
+    { required: true, message: '请选择难易程度', trigger: 'change' }
   ]
 }
 
@@ -75,6 +88,12 @@ const processTypeOptions = computed(() => workRecordStore.systemParams.process_t
 const difficultyOptions = computed(() => workRecordStore.systemParams.difficulty)
 const orderTypeOptions = computed(() => workRecordStore.systemParams.order_type)
 
+// 是否为编辑模式
+const isEditMode = computed(() => !!props.editData)
+
+// 弹窗标题
+const dialogTitle = computed(() => isEditMode.value ? '编辑任务' : '新增任务')
+
 // 监听弹窗打开，初始化表单
 watch(() => props.visible, (val) => {
   if (val) {
@@ -86,17 +105,39 @@ watch(() => props.visible, (val) => {
  * 重置表单
  */
 function resetForm() {
-  form.workDate = workDateStr.value
-  form.employeeName = userStore.employeeName
-  form.imageName = ''
-  form.patternType = ''
-  form.processType = ''
-  form.difficulty = ''
-  form.customer = ''
-  form.orderType = ''
-  form.remark = ''
-  imageFile.value = null
-  imagePreviewUrl.value = ''
+  if (isEditMode.value && props.editData) {
+    // 编辑模式：填充现有数据
+    form.workDate = props.editData.workDate || workDateStr.value
+    form.employeeName = props.editData.employeeName || userStore.employeeName
+    form.imageName = props.editData.imageName || ''
+    form.patternType = props.editData.patternType || ''
+    form.processType = props.editData.processType || ''
+    form.difficulty = props.editData.difficulty ? String(props.editData.difficulty) : ''
+    form.customer = props.editData.customer || ''
+    form.orderType = props.editData.orderType || ''
+    form.remark = props.editData.remark || ''
+
+    // 如果有图片路径，设置预览
+    if (props.editData.imagePath) {
+      imagePreviewUrl.value = `http://localhost:8082/api/files/image/${props.editData.imagePath}`
+    } else {
+      imagePreviewUrl.value = ''
+    }
+    imageFile.value = null // 编辑模式下，如果不重新上传图片，则保持原图
+  } else {
+    // 新增模式：清空表单
+    form.workDate = workDateStr.value
+    form.employeeName = userStore.employeeName
+    form.imageName = ''
+    form.patternType = ''
+    form.processType = ''
+    form.difficulty = ''
+    form.customer = ''
+    form.orderType = ''
+    form.remark = ''
+    imageFile.value = null
+    imagePreviewUrl.value = ''
+  }
 }
 
 /**
@@ -130,8 +171,12 @@ function handleClose() {
  * 提交表单
  */
 async function handleSubmit() {
-  // 验证图片（必填）
-  if (!imageFile.value) {
+  // 表单验证
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return
+
+  // 验证图片（新增模式必填，编辑模式可选）
+  if (!isEditMode.value && !imageFile.value) {
     ElMessage.warning('请上传图片')
     return
   }
@@ -143,18 +188,34 @@ async function handleSubmit() {
     formData.append('employeeId', userStore.employeeId)
     formData.append('workDate', form.workDate)
     formData.append('isOtherWork', 0)
-    formData.append('image', imageFile.value)
-    if (form.patternType) formData.append('patternType', form.patternType)
-    if (form.processType) formData.append('processType', form.processType)
-    if (form.difficulty) formData.append('difficulty', form.difficulty)
+
+    // 如果有新上传的图片，添加到FormData
+    if (imageFile.value) {
+      formData.append('image', imageFile.value)
+    }
+
+    formData.append('patternType', form.patternType)
+    formData.append('processType', form.processType)
+    formData.append('difficulty', form.difficulty)
     if (form.customer) formData.append('customer', form.customer)
     if (form.orderType) formData.append('orderType', form.orderType)
     if (form.remark) formData.append('remark', form.remark)
 
-    await workRecordStore.addRecord(formData)
+    if (isEditMode.value) {
+      // 编辑模式：调用更新接口
+      await workRecordStore.editRecord(props.editData.recordId, formData)
+      ElMessage.success('修改成功')
+    } else {
+      // 新增模式：调用新增接口
+      await workRecordStore.addRecord(formData)
+      ElMessage.success('新增成功')
+    }
+
     emit('success')
+    handleClose()
   } catch (error) {
     console.error('提交失败:', error)
+    ElMessage.error(isEditMode.value ? '修改失败' : '新增失败')
   } finally {
     submitting.value = false
   }
@@ -177,8 +238,8 @@ async function handleSubmit() {
           <el-icon><EditPen /></el-icon>
         </div>
         <div class="header-text">
-          <h3>新增任务</h3>
-          <p>填写任务信息，记录工作内容</p>
+          <h3>{{ dialogTitle }}</h3>
+          <p>{{ isEditMode ? '修改任务信息' : '填写任务信息，记录工作内容' }}</p>
         </div>
       </div>
     </template>
@@ -261,11 +322,11 @@ async function handleSubmit() {
         <div class="section-title">
           <el-icon><Document /></el-icon>
           <span>任务详情</span>
-          <el-tag size="small" type="info" class="optional-tag">选填</el-tag>
+          <el-tag size="small" type="danger" class="optional-tag">带 * 为必填</el-tag>
         </div>
         <el-row :gutter="24">
           <el-col :span="12">
-            <el-form-item label="类型">
+            <el-form-item label="类型" prop="patternType">
               <el-select v-model="form.patternType" placeholder="请选择花型类型" clearable>
                 <el-option
                   v-for="item in patternTypeOptions"
@@ -277,7 +338,7 @@ async function handleSubmit() {
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="工艺">
+            <el-form-item label="工艺" prop="processType">
               <el-select v-model="form.processType" placeholder="请选择工艺" clearable>
                 <el-option
                   v-for="item in processTypeOptions"
@@ -292,7 +353,7 @@ async function handleSubmit() {
 
         <el-row :gutter="24">
           <el-col :span="12">
-            <el-form-item label="难易程度">
+            <el-form-item label="难易程度" prop="difficulty">
               <el-select v-model="form.difficulty" placeholder="请选择难易程度" clearable>
                 <el-option
                   v-for="item in difficultyOptions"

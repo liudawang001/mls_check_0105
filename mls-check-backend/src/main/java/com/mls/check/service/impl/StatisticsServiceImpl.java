@@ -1,0 +1,182 @@
+package com.mls.check.service.impl;
+
+import com.mls.check.dto.WorkRecordVO;
+import com.mls.check.dto.WorkloadStatisticsVO;
+import com.mls.check.entity.Employee;
+import com.mls.check.entity.WorkRecord;
+import com.mls.check.mapper.EmployeeMapper;
+import com.mls.check.mapper.WorkRecordMapper;
+import com.mls.check.service.StatisticsService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 统计服务实现类
+ * 
+ * @author MLS
+ * @since 2025-11-26
+ */
+@Slf4j
+@Service
+public class StatisticsServiceImpl implements StatisticsService {
+
+    @Autowired
+    private WorkRecordMapper workRecordMapper;
+
+    @Autowired
+    private EmployeeMapper employeeMapper;
+
+    @Override
+    public List<WorkloadStatisticsVO> getWorkloadStatistics(LocalDate startDate, LocalDate endDate, Integer employeeId) {
+        // 1. 查询时间范围内的所有任务记录（不包括其他工作）
+        List<WorkRecord> records = workRecordMapper.selectByDateRange(startDate, endDate, employeeId);
+
+        // 2. 按员工分组
+        Map<Integer, List<WorkRecord>> groupedByEmployee = new HashMap<Integer, List<WorkRecord>>();
+        for (WorkRecord record : records) {
+            Integer empId = record.getEmployeeId();
+            if (!groupedByEmployee.containsKey(empId)) {
+                groupedByEmployee.put(empId, new ArrayList<WorkRecord>());
+            }
+            groupedByEmployee.get(empId).add(record);
+        }
+
+        // 3. 计算每个员工的统计数据
+        List<WorkloadStatisticsVO> result = new ArrayList<WorkloadStatisticsVO>();
+        
+        for (Map.Entry<Integer, List<WorkRecord>> entry : groupedByEmployee.entrySet()) {
+            Integer empId = entry.getKey();
+            List<WorkRecord> empRecords = entry.getValue();
+
+            // 获取员工信息
+            Employee employee = employeeMapper.selectById(empId);
+            if (employee == null) {
+                continue;
+            }
+
+            // 计算统计指标
+            WorkloadStatisticsVO vo = new WorkloadStatisticsVO();
+            vo.setEmployeeId(empId);
+            vo.setEmployeeName(employee.getName());
+            vo.setEmployeeRole(employee.getRole());
+            
+            // 总任务数
+            vo.setTotalTasks(empRecords.size());
+            
+            // 按难度分类统计
+            int diff1Count = 0;
+            int diff2Count = 0;
+            int diff3Count = 0;
+            double totalWorkload = 0.0;
+            
+            for (WorkRecord record : empRecords) {
+                BigDecimal difficulty = record.getDifficulty();
+                if (difficulty != null) {
+                    totalWorkload += difficulty.doubleValue();
+                    
+                    if (difficulty.compareTo(new BigDecimal("1.0")) == 0) {
+                        diff1Count++;
+                    } else if (difficulty.compareTo(new BigDecimal("2.0")) == 0) {
+                        diff2Count++;
+                    } else if (difficulty.compareTo(new BigDecimal("3.0")) == 0) {
+                        diff3Count++;
+                    }
+                }
+            }
+            
+            vo.setDiff1Count(diff1Count);
+            vo.setDiff2Count(diff2Count);
+            vo.setDiff3Count(diff3Count);
+            vo.setTotalWorkload(totalWorkload);
+            
+            // 日均工作量
+            long days = ChronoUnit.DAYS.between(startDate, endDate) + 1;
+            vo.setAvgWorkloadPerDay(totalWorkload / days);
+            
+            // 详细记录列表（转换为 VO）
+            List<WorkRecordVO> detailVOs = new ArrayList<WorkRecordVO>();
+            for (WorkRecord record : empRecords) {
+                detailVOs.add(convertToVO(record));
+            }
+            vo.setDetails(detailVOs);
+            
+            result.add(vo);
+        }
+
+        return result;
+    }
+
+    /**
+     * 将实体转换为VO
+     *
+     * @param record 工作记录实体
+     * @return 工作记录VO
+     */
+    private WorkRecordVO convertToVO(WorkRecord record) {
+        WorkRecordVO vo = new WorkRecordVO();
+        vo.setRecordId(record.getRecordId());
+        vo.setEmployeeId(record.getEmployeeId());
+        vo.setWorkDate(record.getWorkDate());
+        vo.setIsOtherWork(record.getIsOtherWork());
+        vo.setOtherWorkContent(record.getOtherWorkContent());
+        vo.setImageName(record.getImageName());
+        vo.setImagePath(record.getImagePath());
+        vo.setDifficulty(record.getDifficulty());
+        vo.setCustomer(record.getCustomer());
+        vo.setOrderType(record.getOrderType());
+        vo.setPatternType(record.getPatternType());
+        vo.setProcessType(record.getProcessType());
+        vo.setRemark(record.getRemark());
+        vo.setIsApproved(record.getIsApproved());
+        vo.setCreatedAt(record.getCreatedAt());
+        vo.setUpdatedAt(record.getUpdatedAt());
+
+        // 获取员工姓名
+        Employee employee = employeeMapper.selectById(record.getEmployeeId());
+        if (employee != null) {
+            vo.setEmployeeName(employee.getName());
+        }
+
+        // 生成图片访问URL
+        if (record.getImagePath() != null && !record.getImagePath().isEmpty()) {
+            vo.setImageUrl("/api/files/image/" + record.getImagePath());
+        }
+
+        // 设置难度标签
+        if (record.getDifficulty() != null) {
+            vo.setDifficultyLabel(getDifficultyLabel(record.getDifficulty()));
+        }
+
+        return vo;
+    }
+
+    /**
+     * 获取难度标签
+     *
+     * @param difficulty 难度值
+     * @return 难度标签
+     */
+    private String getDifficultyLabel(BigDecimal difficulty) {
+        if (difficulty == null) {
+            return "";
+        }
+        int value = difficulty.intValue();
+        if (value == 3) {
+            return "困难";
+        } else if (value == 2) {
+            return "中等";
+        } else {
+            return "简单";
+        }
+    }
+}
+

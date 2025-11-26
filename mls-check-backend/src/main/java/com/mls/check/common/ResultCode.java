@@ -41,7 +41,10 @@ public enum ResultCode {
     // 数据相关
     DATA_NOT_FOUND(3001, "数据不存在"),
     DATA_ALREADY_EXISTS(3002, "数据已存在"),
-    DATA_SAVE_ERROR(3003, "数据保存失败");
+    DATA_SAVE_ERROR(3003, "数据保存失败"),
+
+    // 操作相关
+    OPERATION_FAILED(4001, "操作失败");
 
     /**
      * 状态码

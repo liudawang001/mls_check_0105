@@ -32,6 +32,26 @@ const routes = [
           title: '工作汇报',
           icon: 'Document'
         }
+      },
+      {
+        path: 'daily-approval',
+        name: 'DailyApproval',
+        component: () => import('@/views/approval/DailyApprovalView.vue'),
+        meta: {
+          title: '日报审核',
+          icon: 'CircleCheck',
+          roles: ['manager', 'admin']
+        }
+      },
+      {
+        path: 'work-statistics',
+        name: 'WorkStatistics',
+        component: () => import('@/views/statistics/WorkStatisticsView.vue'),
+        meta: {
+          title: '工作统计',
+          icon: 'DataAnalysis',
+          roles: ['manager', 'admin']
+        }
       }
     ]
   },
@@ -48,7 +68,7 @@ const router = createRouter({
   routes
 })
 
-// 路由守卫：登录验证
+// 路由守卫：登录验证和权限验证
 router.beforeEach((to, from, next) => {
   // 设置页面标题
   const title = to.meta.title || '设计部工作量考核系统'
@@ -66,6 +86,18 @@ router.beforeEach((to, from, next) => {
     // 已登录但访问登录页，跳转到首页
     next('/work-report')
   } else {
+    // 角色权限验证
+    if (to.meta.roles && userInfoStr) {
+      const userInfo = JSON.parse(userInfoStr)
+      const userRole = userInfo.role
+
+      if (!to.meta.roles.includes(userRole)) {
+        // 无权限访问，跳转到首页
+        next('/work-report')
+        return
+      }
+    }
+
     next()
   }
 })
