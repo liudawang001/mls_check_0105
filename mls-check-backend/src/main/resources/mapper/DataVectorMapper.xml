@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mls.check.mapper.DataVectorMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.mls.check.entity.DataVector">
+        <id column="id" jdbcType="INTEGER" property="id" />
+        <result column="filename" jdbcType="VARCHAR" property="filename" />
+        <result column="color" jdbcType="BLOB" property="color" />
+        <result column="glcm" jdbcType="BLOB" property="glcm" />
+        <result column="lbp" jdbcType="BLOB" property="lbp" />
+        <result column="vgg" jdbcType="BLOB" property="vgg" />
+        <result column="vit" jdbcType="BLOB" property="vit" />
+        <result column="create_time" jdbcType="TIMESTAMP" property="createTime" />
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        id, filename, color, glcm, lbp, vgg, vit, create_time
+    </sql>
+
+    <!-- 根据文件名查询 -->
+    <select id="findByFilename" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM data_vector
+        WHERE filename = #{filename}
+    </select>
+
+    <!-- 根据文件名删除 -->
+    <delete id="deleteByFilename">
+        DELETE FROM data_vector
+        WHERE filename = #{filename}
+    </delete>
+
+</mapper>
+

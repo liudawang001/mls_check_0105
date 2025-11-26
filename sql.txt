@@ -1,0 +1,92 @@
+-- ============================================
+-- 1. 员工信息表 (employees)
+-- ============================================
+DROP TABLE IF EXISTS `employees`;
+CREATE TABLE `employees` (
+  `employee_id` INT NOT NULL AUTO_INCREMENT COMMENT '员工编号',
+  `name` VARCHAR(50) NOT NULL COMMENT '姓名',
+  `login_account` VARCHAR(50) NOT NULL COMMENT '登录账号',
+  `password` VARCHAR(255) NOT NULL COMMENT '密码(BCrypt加密)',
+  `role` VARCHAR(20) NOT NULL DEFAULT 'employee' COMMENT '角色: employee/manager/admin',
+  `remark` TEXT COMMENT '备注',
+  `is_active` TINYINT NOT NULL DEFAULT 1 COMMENT '是否启用: 0-禁用 1-启用',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`employee_id`),
+  UNIQUE KEY `uk_login_account` (`login_account`),
+  KEY `idx_role` (`role`),
+  KEY `idx_is_active` (`is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='员工信息表';
+
+-- ============================================
+-- 2. 任务表 (tasks)
+-- ============================================
+DROP TABLE IF EXISTS `tasks`;
+CREATE TABLE `tasks` (
+  `task_id` INT NOT NULL AUTO_INCREMENT COMMENT '任务编号',
+  `employee_id` INT NOT NULL COMMENT '员工编号',
+  `task_date` DATE NOT NULL COMMENT '任务日期',
+  `image_path` VARCHAR(255) NOT NULL COMMENT '图片存储路径',
+  `difficulty` DECIMAL(2,1) NOT NULL COMMENT '难度: 3.0/2.0/1.0',
+  `customer` VARCHAR(100) NOT NULL COMMENT '客户名称',
+  `order_type` VARCHAR(50) NOT NULL COMMENT '理单类型',
+  `pattern_type` VARCHAR(50) NOT NULL COMMENT '花型类型',
+  `process_type` VARCHAR(20) NOT NULL COMMENT '工艺: 活性/数码',
+  `remark` TEXT COMMENT '备注',
+  `is_approved` TINYINT NOT NULL DEFAULT 0 COMMENT '是否已审核: 0-未审核 1-已审核',
+  `approved_by` INT COMMENT '审核人员工编号',
+  `approved_at` DATETIME COMMENT '审核时间',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`task_id`),
+  KEY `idx_employee_id` (`employee_id`),
+  KEY `idx_task_date` (`task_date`),
+  KEY `idx_is_approved` (`is_approved`),
+  KEY `idx_employee_date` (`employee_id`, `task_date`),
+  KEY `idx_date_range` (`task_date`, `employee_id`, `is_approved`),
+  KEY `idx_approval_date` (`is_approved`, `task_date`),
+  CONSTRAINT `fk_tasks_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`employee_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_tasks_approver` FOREIGN KEY (`approved_by`) REFERENCES `employees` (`employee_id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='任务表';
+
+-- ============================================
+-- 3. 其他工作表 (other_works)
+-- ============================================
+DROP TABLE IF EXISTS `other_works`;
+CREATE TABLE `other_works` (
+  `work_id` INT NOT NULL AUTO_INCREMENT COMMENT '工作编号',
+  `employee_id` INT NOT NULL COMMENT '员工编号',
+  `work_date` DATE NOT NULL COMMENT '工作日期',
+  `work_content` TEXT NOT NULL COMMENT '工作内容',
+  `is_approved` TINYINT NOT NULL DEFAULT 0 COMMENT '是否已审核: 0-未审核 1-已审核',
+  `approved_by` INT COMMENT '审核人员工编号',
+  `approved_at` DATETIME COMMENT '审核时间',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`work_id`),
+  KEY `idx_employee_id` (`employee_id`),
+  KEY `idx_work_date` (`work_date`),
+  KEY `idx_is_approved` (`is_approved`),
+  KEY `idx_work_date_employee` (`work_date`, `employee_id`, `is_approved`),
+  CONSTRAINT `fk_other_works_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`employee_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_other_works_approver` FOREIGN KEY (`approved_by`) REFERENCES `employees` (`employee_id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='其他工作表';
+
+-- ============================================
+-- 4. 系统参数表 (system_params)
+-- ============================================
+DROP TABLE IF EXISTS `system_params`;
+CREATE TABLE `system_params` (
+  `param_id` INT NOT NULL AUTO_INCREMENT COMMENT '参数编号',
+  `param_type` VARCHAR(50) NOT NULL COMMENT '参数类型: difficulty/pattern_type/order_type/process_type',
+  `param_value` VARCHAR(100) NOT NULL COMMENT '参数值',
+  `param_label` VARCHAR(100) NOT NULL COMMENT '参数显示名称',
+  `sort_order` INT NOT NULL DEFAULT 0 COMMENT '排序顺序',
+  `is_active` TINYINT NOT NULL DEFAULT 1 COMMENT '是否启用: 0-禁用 1-启用',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`param_id`),
+  KEY `idx_param_type` (`param_type`),
+  KEY `idx_is_active` (`is_active`),
+  UNIQUE KEY `uk_type_value` (`param_type`, `param_value`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统参数表';

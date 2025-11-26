@@ -1,0 +1,56 @@
+# ============================================
+# Docker Compose 配置
+# 设计部工作量考核系统
+# ============================================
+
+version: '3.8'
+
+services:
+  # ============================================
+  # 后端服务
+  # ============================================
+  backend:
+    build:
+      context: ./mls-check-backend
+      dockerfile: Dockerfile
+    container_name: mls-check-backend
+    ports:
+      - "8082:8082"
+    volumes:
+      # 图片存储目录映射
+      - ./uploads:/app/uploads
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - TZ=Asia/Shanghai
+    restart: always
+    networks:
+      - mls-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ============================================
+  # 前端服务
+  # ============================================
+  frontend:
+    build:
+      context: ./mls-check-frontend
+      dockerfile: Dockerfile
+    container_name: mls-check-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always
+    networks:
+      - mls-network
+
+# ============================================
+# 网络配置
+# ============================================
+networks:
+  mls-network:
+    driver: bridge
+

@@ -1,0 +1,113 @@
+# ============================================
+# 设计部工作量考核系统 - 后端配置文件
+# ============================================
+
+# 服务器配置
+server:
+  port: 8082
+  servlet:
+    context-path: /
+
+# Spring 配置
+spring:
+  application:
+    name: mls-check-backend
+  
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://47.110.46.27:3306/mls_check_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: mls01
+    password: 12345@Mls
+    # HikariCP 连接池配置
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idle-timeout: 30000
+      connection-timeout: 30000
+      max-lifetime: 1800000
+  
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+# ============================================
+# MyBatis Plus 配置
+# ============================================
+mybatis-plus:
+  # Mapper XML 文件位置
+  mapper-locations: classpath:mapper/*.xml
+  # 实体类包路径
+  type-aliases-package: com.mls.check.entity
+  configuration:
+    # 开启驼峰命名转换
+    map-underscore-to-camel-case: true
+    # SQL 日志输出（开发环境使用）
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      # 主键策略：自增
+      id-type: auto
+      # 逻辑删除字段值
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ============================================
+# 自定义应用配置
+# ============================================
+app:
+  # 图片上传配置
+  upload:
+    # 图片存储根目录
+    base-path: G:/A_Projects/MLS_check/mls_check_pic
+    # 允许的图片格式（逗号分隔）
+    allowed-types: jpg,jpeg,png,gif,bmp
+    # 最大文件大小（MB）
+    max-size: 10
+  
+  # 跨域配置
+  cors:
+    # 允许所有来源（设置为 * 表示允许任意域名访问）
+    # 生产环境和开发环境通用，无需维护白名单
+    allowed-origins: "*"
+    # 允许的请求方法
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+    # 允许的请求头
+    allowed-headers: "*"
+    # 是否允许携带凭证（注意：当 allowed-origins 为 * 时，此项需设为 false）
+    # 如需携带 Cookie，需要指定具体的 origin 地址
+    allow-credentials: false
+
+  # 特征提取配置
+  feature:
+    # 是否启用特征提取功能
+    enabled: false
+    # 是否异步执行（推荐开启，避免阻塞任务创建）
+    async: true
+
+# ============================================
+# Docker 算法服务配置
+# ============================================
+docker:
+  image-search:
+    # Docker 特征提取服务地址
+    url: http://192.168.1.78:5000
+    # 连接超时时间（毫秒）
+    connect-timeout: 30000
+    # 读取超时时间（毫秒）
+    read-timeout: 60000
+
+# ============================================
+# 日志配置
+# ============================================
+logging:
+  level:
+    root: INFO
+    com.mls.check: DEBUG
+    com.mls.check.mapper: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
