@@ -1,0 +1,184 @@
+# ============================================
+# 设计部工作量考核系统 - Git 忽略文件
+# ============================================
+
+# ============================================
+# Java / Maven / Spring Boot
+# ============================================
+
+# Maven
+mls-check-backend/target/
+mls-check-backend/.mvn/
+mls-check-backend/mvnw
+mls-check-backend/mvnw.cmd
+
+# Compiled class files
+*.class
+
+# Log files
+*.log
+logs/
+mls-check-backend/logs/
+
+# Package Files
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# JVM crash logs
+hs_err_pid*
+
+# IDE - IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+mls-check-backend/.idea/
+mls-check-backend/*.iml
+
+# IDE - Eclipse
+.project
+.classpath
+.settings/
+.metadata/
+bin/
+tmp/
+*.tmp
+*.bak
+*.swp
+*~.nib
+
+# IDE - VS Code
+.vscode/
+*.code-workspace
+
+# ============================================
+# Node.js / Vue / Frontend
+# ============================================
+
+# Dependencies
+mls-check-frontend/node_modules/
+node_modules/
+
+# Build output
+mls-check-frontend/dist/
+mls-check-frontend/dist-ssr/
+dist/
+
+# Local env files
+.env
+.env.local
+.env.*.local
+mls-check-frontend/.env
+mls-check-frontend/.env.local
+
+# Log files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor directories and files
+.DS_Store
+Thumbs.db
+
+# Package lock files (optional, 根据团队规范决定是否忽略)
+# mls-check-frontend/package-lock.json
+# mls-check-frontend/yarn.lock
+# mls-check-frontend/pnpm-lock.yaml
+
+# ============================================
+# 数据库相关
+# ============================================
+
+# 数据库备份文件
+*.sql.backup
+*.sql.bak
+backup/
+
+# ============================================
+# 图片上传目录（重要！）
+# ============================================
+
+# 图片存储目录 - 不上传用户上传的图片
+mls_check_pic/
+uploads/
+
+# 但保留目录结构（如果需要）
+# !mls_check_pic/.gitkeep
+# !uploads/.gitkeep
+
+# ============================================
+# Docker 相关
+# ============================================
+
+# Docker volumes
+docker-volumes/
+
+# ============================================
+# 操作系统相关
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+# ============================================
+# 临时文件和缓存
+# ============================================
+
+# 临时文件
+*.tmp
+*.temp
+temp/
+tmp/
+
+# 缓存文件
+.cache/
+*.cache
+
+# ============================================
+# 敏感信息（重要！）
+# ============================================
+
+# 配置文件中的敏感信息（如果有单独的配置文件）
+# application-prod.yml
+# application-secret.yml
+
+# 密钥文件
+*.key
+*.pem
+*.p12
+*.jks
+
+# ============================================
+# 其他
+# ============================================
+
+# 测试覆盖率报告
+coverage/
+*.lcov
+
+# 文档生成目录
+docs/build/
+
+# 本地笔记和草稿
+notes/
+drafts/
+TODO.txt
+
