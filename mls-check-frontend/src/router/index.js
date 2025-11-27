@@ -52,6 +52,26 @@ const routes = [
           icon: 'DataAnalysis',
           roles: ['manager', 'admin']
         }
+      },
+      {
+        path: 'user-management',
+        name: 'UserManagement',
+        component: () => import('@/views/user-management/UserManagementView.vue'),
+        meta: {
+          title: '用户管理',
+          icon: 'User',
+          roles: ['admin']
+        }
+      },
+      {
+        path: 'parameter-definition',
+        name: 'ParameterDefinition',
+        component: () => import('@/views/parameter-definition/ParameterDefinitionView.vue'),
+        meta: {
+          title: '参数定义',
+          icon: 'Setting',
+          roles: ['admin']
+        }
       }
     ]
   },

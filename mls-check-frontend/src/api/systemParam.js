@@ -60,3 +60,40 @@ export function getProcessTypeOptions() {
   return getParamsByType('process_type')
 }
 
+/**
+ * 新增系统参数
+ * @param {Object} data - 参数数据
+ * @returns {Promise}
+ */
+export function addSystemParam(data) {
+  return request({
+    url: '/api/system-params',
+    method: 'post',
+    data
+  })
+}
+
+/**
+ * 修改系统参数
+ * @param {Object} data - 参数数据
+ * @returns {Promise}
+ */
+export function updateSystemParam(data) {
+  return request({
+    url: '/api/system-params',
+    method: 'put',
+    data
+  })
+}
+
+/**
+ * 删除系统参数
+ * @param {number} id - 参数ID
+ * @returns {Promise}
+ */
+export function deleteSystemParam(id) {
+  return request({
+    url: `/api/system-params/${id}`,
+    method: 'delete'
+  })
+}

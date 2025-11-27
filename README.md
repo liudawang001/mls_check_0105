@@ -35,10 +35,24 @@
 - **异步处理**：特征提取异步执行，不阻塞主流程
 - **开关控制**：可通过配置文件启用/禁用该功能
 
-#### 5. 工作量审核（预留功能）
-- **审核状态**：记录审核状态（未审核/已审核）
-- **审核人员**：记录审核人和审核时间
-- **审核流程**：支持主管对员工工作记录的审核
+#### 5. 部门主管功能
+- **日报审核**：
+  - 查看员工和自己的日报记录
+  - 批量审核/取消审核功能
+  - 按日期、员工、审核状态筛选
+  - 编辑和删除日报（已审核记录不可修改）
+  - 图片预览功能
+  - 区分任务记录和其他工作
+- **工作量统计**：
+  - 按日期区间统计员工工作量
+  - 快捷时间选择（当天/7天/30天）
+  - 显示总任务数、难度分布、总工作量
+  - 查看详细记录和图片
+  - **导出PDF报表**：包含统计数据和任务图片
+- **权限控制**：
+  - 主管可查看所有员工数据
+  - 员工只能查看自己的数据
+  - 前后端双重权限验证
 
 ## 技术栈
 
@@ -65,6 +79,8 @@
 | Axios | 1.6.x | HTTP 客户端 |
 | Vite | 4.5.x | 构建工具 |
 | Sass | 1.69.x | CSS 预处理器 |
+| jsPDF | 2.x | PDF 生成库 |
+| html2canvas | 1.x | HTML 转图片库 |
 
 ### 部署技术
 
@@ -111,13 +127,19 @@ mls_check_/
 │   │   │   ├── AuthController.java         # 认证接口（登录/登出）
 │   │   │   ├── WorkRecordController.java   # 工作记录接口
 │   │   │   ├── SystemParamController.java  # 系统参数接口
-│   │   │   └── FileController.java         # 文件上传/访问接口
+│   │   │   ├── FileController.java         # 文件上传/访问接口
+│   │   │   ├── ApprovalController.java     # 审核接口（v1.1.0 新增）
+│   │   │   ├── StatisticsController.java   # 统计接口（v1.1.0 新增）
+│   │   │   └── EmployeeController.java     # 员工接口（v1.1.0 新增）
 │   │   ├── dto/                            # 数据传输对象
 │   │   │   ├── LoginDTO.java               # 登录请求 DTO
 │   │   │   ├── LoginVO.java                # 登录响应 VO
 │   │   │   ├── WorkRecordDTO.java          # 工作记录请求 DTO
 │   │   │   ├── WorkRecordVO.java           # 工作记录响应 VO
-│   │   │   └── SystemParamVO.java          # 系统参数 VO
+│   │   │   ├── SystemParamVO.java          # 系统参数 VO
+│   │   │   ├── ApprovalDTO.java            # 审核请求 DTO（v1.1.0 新增）
+│   │   │   ├── WorkloadStatisticsVO.java   # 工作量统计 VO（v1.1.0 新增）
+│   │   │   └── EmployeeVO.java             # 员工信息 VO（v1.1.0 新增）
 │   │   ├── entity/                         # 实体类（数据库映射）
 │   │   │   ├── Employee.java               # 员工信息实体
 │   │   │   ├── WorkRecord.java             # 工作记录实体
@@ -135,13 +157,17 @@ mls_check_/
 │   │       ├── SystemParamService.java     # 系统参数服务接口
 │   │       ├── FileService.java            # 文件服务接口
 │   │       ├── FeatureExtractionService.java # 特征提取服务接口（可选）
+│   │       ├── ApprovalService.java        # 审核服务接口（v1.1.0 新增）
+│   │       ├── StatisticsService.java      # 统计服务接口（v1.1.0 新增）
 │   │       └── impl/                       # 服务实现类
 │   │           ├── AuthServiceImpl.java
 │   │           ├── EmployeeServiceImpl.java
 │   │           ├── WorkRecordServiceImpl.java
 │   │           ├── SystemParamServiceImpl.java
 │   │           ├── FileServiceImpl.java
-│   │           └── FeatureExtractionServiceImpl.java
+│   │           ├── FeatureExtractionServiceImpl.java
+│   │           ├── ApprovalServiceImpl.java    # v1.1.0 新增
+│   │           └── StatisticsServiceImpl.java  # v1.1.0 新增
 │   ├── src/main/resources/
 │   │   ├── application.yml                 # 应用配置文件（核心配置）
 │   │   └── mapper/                         # MyBatis XML 映射文件
@@ -158,16 +184,21 @@ mls_check_/
 │   │   │   ├── request.js                  # Axios 封装（拦截器、统一处理）
 │   │   │   ├── auth.js                     # 认证 API
 │   │   │   ├── workRecord.js               # 工作记录 API
-│   │   │   └── systemParam.js              # 系统参数 API
+│   │   │   ├── systemParam.js              # 系统参数 API
+│   │   │   ├── approval.js                 # 审核 API（v1.1.0 新增）
+│   │   │   ├── statistics.js               # 统计 API（v1.1.0 新增）
+│   │   │   └── employee.js                 # 员工 API（v1.1.0 新增）
 │   │   ├── assets/                         # 静态资源
 │   │   │   └── styles/                     # 样式文件
 │   │   ├── components/                     # 公共组件
 │   │   │   ├── layout/                     # 布局组件
-│   │   │   │   └── AppLayout.vue           # 主布局（侧边栏+内容区）
+│   │   │   │   ├── AppLayout.vue           # 主布局（侧边栏+内容区）
+│   │   │   │   └── AppSidebar.vue          # 侧边栏组件（v1.1.0 优化）
 │   │   │   └── work-report/                # 工作汇报相关组件
 │   │   │       ├── TaskCard.vue            # 任务卡片组件
 │   │   │       ├── OtherWorkCard.vue       # 其他工作卡片组件
-│   │   │       ├── AddTaskDialog.vue       # 新增任务弹窗
+│   │   │       ├── AddTaskDialog.vue       # 新增/编辑任务弹窗（v1.1.0 支持编辑）
+│   │   │       ├── AddOtherWorkDialog.vue  # 新增/编辑其他工作弹窗（v1.1.0 支持编辑）
 │   │   │       └── TaskDetailDialog.vue    # 任务详情弹窗
 │   │   ├── router/                         # 路由配置
 │   │   │   └── index.js                    # 路由定义（含路由守卫）
@@ -177,8 +208,12 @@ mls_check_/
 │   │   ├── views/                          # 页面视图
 │   │   │   ├── login/                      # 登录页
 │   │   │   │   └── LoginView.vue
-│   │   │   └── work-report/                # 工作汇报页
-│   │   │       └── WorkReportView.vue
+│   │   │   ├── work-report/                # 工作汇报页
+│   │   │   │   └── WorkReportView.vue
+│   │   │   ├── approval/                   # 日报审核页（v1.1.0 新增）
+│   │   │   │   └── DailyApprovalView.vue
+│   │   │   └── statistics/                 # 工时统计页（v1.1.0 新增）
+│   │   │       └── WorkStatisticsView.vue
 │   │   ├── App.vue                         # 根组件
 │   │   └── main.js                         # 入口文件
 │   ├── Dockerfile                          # 前端 Docker 构建文件（多阶段构建）
@@ -1668,6 +1703,50 @@ GET /api/files/image/{path}
 前端显示图片
 ```
 
+### 4. 日报审核流程
+
+```
+主管登录系统
+    ↓
+进入"日报审核"页面
+    ↓
+选择日期和员工筛选条件
+    ↓
+查看员工日报列表
+    ↓
+点击"编辑"按钮修改日报信息
+    ↓
+或勾选记录进行批量审核
+    ↓
+前端调用 /api/approval/approve
+    ↓
+后端更新审核状态和审核人信息
+    ↓
+刷新列表显示审核结果
+```
+
+### 5. 工作量统计与导出流程
+
+```
+主管进入"工时统计"页面
+    ↓
+选择时间范围（当天/7天/30天）
+    ↓
+前端调用 /api/statistics/workload
+    ↓
+后端计算各员工工作量统计
+    ↓
+显示统计数据和详细记录
+    ↓
+点击"导出PDF"按钮
+    ↓
+前端使用 jsPDF 生成 PDF 文档
+    ↓
+加载所有任务图片到 PDF
+    ↓
+自动下载 PDF 文件到本地
+```
+
 ## 🚀 性能优化建议
 
 ### 1. 数据库优化
@@ -1692,18 +1771,53 @@ GET /api/files/image/{path}
 
 ## 📝 版本信息
 
-- **当前版本**：v1.0.0
-- **发布日期**：2025-11-26
-- **开发团队**：MLS 设计部
-- **技术栈**：
-  - 后端：Spring Boot 2.7.18 + MyBatis Plus 3.5.4 + MySQL 8.0
-  - 前端：Vue 3.4.x + Element Plus 2.5.x + Vite 4.5.x
-  - 部署：Docker + Docker Compose + Nginx
-- **兼容性**：
-  - JDK 8（必须）
-  - Node.js 18+
-  - MySQL 8.0+
-  - Docker 20.10+
+### v1.1.0 (2025-11-27)
+
+**新增功能：**
+- ✅ 部门主管日报审核功能
+  - 查看和筛选员工日报
+  - 批量审核/取消审核
+  - 编辑和删除日报（已审核记录受保护）
+  - 图片预览功能
+- ✅ 工作量统计功能
+  - 按日期区间统计工作量
+  - 快捷时间选择（当天/7天/30天）
+  - 显示总任务数、难度分布、总工作量
+  - 查看详细记录和图片
+- ✅ PDF 导出功能
+  - 导出统计报表为 PDF
+  - 包含统计数据和任务图片
+  - 自动分页和图片缩放
+  - 智能文件命名
+- ✅ 编辑功能优化
+  - 任务记录编辑（客户、类型、工艺、理单、难度、备注）
+  - 其他工作编辑
+  - 编辑模式下图片可选更新
+
+**技术改进：**
+- 新增 jsPDF 和 html2canvas 依赖
+- 优化前端组件复用性
+- 完善权限控制逻辑
+
+### v1.0.0 (2025-11-26)
+
+**初始版本：**
+- 用户认证与权限管理
+- 工作记录管理（任务记录、其他工作）
+- 系统参数配置
+- 图片特征提取（可选）
+- 基础审核功能
+
+**技术栈：**
+- 后端：Spring Boot 2.7.18 + MyBatis Plus 3.5.4 + MySQL 8.0
+- 前端：Vue 3.4.x + Element Plus 2.5.x + Vite 4.5.x
+- 部署：Docker + Docker Compose + Nginx
+
+**兼容性：**
+- JDK 8（必须）
+- Node.js 18+
+- MySQL 8.0+
+- Docker 20.10+
 
 ## 📄 许可证
 
@@ -1737,9 +1851,69 @@ GET /api/files/image/{path}
 - [开发任务文档](./Task.md)
 - [特征提取技术文档](./特征提取要求.md)
 - [花型提取功能文档](./花型提取界面要求.md)
+- [部门主管功能技术文档](./部门主管功能技术文档.md) - v1.1.0 新增
+- [PDF导出功能实现总结](./PDF导出功能实现总结.md) - v1.1.0 新增
+
+## 📋 更新日志
+
+### v1.1.0 (2025-11-27)
+
+**新增功能：**
+- ✅ **日报审核功能**
+  - 主管可查看和筛选员工日报
+  - 支持批量审核/取消审核
+  - 支持编辑和删除日报（已审核记录受保护）
+  - 图片预览功能
+  - 按日期、员工、审核状态筛选
+
+- ✅ **工作量统计功能**
+  - 按日期区间统计员工工作量
+  - 快捷时间选择（当天/7天/30天）
+  - 显示总任务数、难度分布、总工作量
+  - 查看详细记录和图片
+  - 支持展开/折叠详细信息
+
+- ✅ **PDF 导出功能**
+  - 导出统计报表为 PDF 文件
+  - 包含完整的统计数据
+  - 自动嵌入任务图片
+  - 智能分页处理
+  - 图片自动缩放（保持宽高比）
+  - 文件名包含日期范围
+
+- ✅ **编辑功能优化**
+  - 任务记录支持编辑（客户、类型、工艺、理单、难度、备注）
+  - 其他工作支持编辑
+  - 编辑模式下图片可选更新
+  - 已审核记录不可编辑
+
+**技术改进：**
+- 新增后端 Controller：`ApprovalController`、`StatisticsController`、`EmployeeController`
+- 新增后端 Service：`ApprovalService`、`StatisticsService`
+- 新增前端页面：`DailyApprovalView`、`WorkStatisticsView`
+- 新增前端 API 封装：`approval.js`、`statistics.js`、`employee.js`
+- 新增依赖：`jsPDF`、`html2canvas`
+- 优化组件复用性：`AddTaskDialog`、`AddOtherWorkDialog` 支持编辑模式
+- 完善权限控制：前后端双重验证
+
+**文件变更：**
+- 新增：3 个 Controller、2 个 Service、3 个 DTO
+- 新增：2 个前端页面、3 个 API 文件
+- 修改：2 个对话框组件支持编辑模式
+- 修改：侧边栏组件支持角色权限显示
+
+### v1.0.0 (2025-11-26)
+
+**初始版本发布：**
+- 用户认证与权限管理
+- 工作记录管理（任务记录、其他工作）
+- 系统参数配置
+- 图片上传和管理
+- 图片特征提取（可选）
+- 基础审核功能（数据库字段）
 
 ---
 
-**最后更新时间**：2025-11-26
-**文档版本**：v1.0.0
+**最后更新时间**：2025-11-27
+**文档版本**：v1.1.0
 

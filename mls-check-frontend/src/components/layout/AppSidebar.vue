@@ -31,6 +31,18 @@ const allMenuItems = [
     title: '工作统计',
     icon: 'DataAnalysis',
     roles: ['manager', 'admin'] // 仅主管和管理员可见
+  },
+  {
+    index: '/user-management',
+    title: '用户管理',
+    icon: 'User',
+    roles: ['admin'] // 仅系统管理员可见
+  },
+  {
+    index: '/parameter-definition',
+    title: '参数定义',
+    icon: 'Setting',
+    roles: ['admin'] // 仅系统管理员可见
   }
 ]
 

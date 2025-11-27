@@ -29,10 +29,19 @@ public interface SystemParamMapper extends BaseMapper<SystemParam> {
 
     /**
      * 查询所有启用的参数
-     * 
+     *
      * @return 所有启用的参数列表
      */
     @Select("SELECT * FROM system_params WHERE is_active = 1 ORDER BY param_type, sort_order ASC")
     List<SystemParam> selectAllActive();
+
+    /**
+     * 查询指定类型的最大排序号
+     *
+     * @param paramType 参数类型
+     * @return 最大排序号，如果没有记录则返回null
+     */
+    @Select("SELECT MAX(sort_order) FROM system_params WHERE param_type = #{paramType}")
+    Integer selectMaxSortOrder(@Param("paramType") String paramType);
 }
 

@@ -33,10 +33,27 @@
               @change="handleQuery"
             />
           </div>
-          <button @click="setLast30Days" class="quick-btn">
-            近30天
+          <button @click="setToday" class="quick-btn" :class="{ active: isToday }">
+            当天
+          </button>
+          <button @click="setLast7Days" class="quick-btn" :class="{ active: isLast7Days }">
+            7天
+          </button>
+          <button @click="setLast30Days" class="quick-btn" :class="{ active: isLast30Days }">
+            30天
           </button>
         </div>
+
+        <!-- 导出PDF按钮 -->
+        <el-button
+          type="primary"
+          :icon="Download"
+          @click="exportToPDF"
+          :loading="exporting"
+          class="export-btn"
+        >
+          导出PDF
+        </el-button>
       </div>
     </header>
 
@@ -48,13 +65,19 @@
           <div class="col-employee">员工信息</div>
           <div class="col-tasks">总任务数</div>
           <div class="col-difficulty">
-            <span>难度 1.0</span>
-            <span>难度 2.0</span>
-            <span>难度 3.0</span>
+            <span>简单</span>
+            <span>中等</span>
+            <span>困难</span>
           </div>
           <div class="col-workload">
             总工作量
             <el-tooltip content="难度 × 数量的总和" placement="top">
+              <el-icon class="info-icon"><InfoFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          <div class="col-avg-workload">
+            日均工作量
+            <el-tooltip content="总工作量 ÷ 天数" placement="top">
               <el-icon class="info-icon"><InfoFilled /></el-icon>
             </el-tooltip>
           </div>
@@ -94,6 +117,11 @@
               <!-- 总工作量 -->
               <div class="col-workload">
                 <div class="workload-badge">{{ stat.totalWorkload.toFixed(1) }}</div>
+              </div>
+
+              <!-- 日均工作量 -->
+              <div class="col-avg-workload">
+                <div class="avg-workload-badge">{{ stat.avgWorkloadPerDay.toFixed(2) }}</div>
               </div>
 
               <!-- 展开按钮 -->
@@ -141,7 +169,7 @@
                         class="difficulty-badge"
                         :class="getDifficultyClass(report.difficulty)"
                       >
-                        {{ report.difficulty.toFixed(1) }}
+                        {{ getDifficultyText(report.difficulty) }}
                       </div>
 
                       <!-- 日期标签 -->
@@ -199,10 +227,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  Calendar, InfoFilled, ArrowDown, List, Picture, Close
+  Calendar, InfoFilled, ArrowDown, List, Picture, Close, Download
 } from '@element-plus/icons-vue'
 import { getWorkloadStatistics } from '@/api/statistics'
 import { getEmployeeList } from '@/api/employee'
+import jsPDF from 'jspdf'
+import html2canvas from 'html2canvas'
 
 // 查询参数
 const queryParams = ref({
@@ -217,29 +247,78 @@ const employeeList = ref([])
 const loading = ref(false)
 const expandedRows = ref([])
 const previewUrl = ref(null)
+const exporting = ref(false)
 
-// 初始化日期
+// 初始化日期（默认当天）
 const initDate = () => {
+  const today = new Date()
+  const todayStr = today.toISOString().split('T')[0]
+
+  queryParams.value.startDate = todayStr
+  queryParams.value.endDate = todayStr
+}
+
+// 判断当前选择的日期范围
+const isToday = computed(() => {
+  const today = new Date().toISOString().split('T')[0]
+  return queryParams.value.startDate === today && queryParams.value.endDate === today
+})
+
+const isLast7Days = computed(() => {
   const end = new Date()
   const start = new Date()
-  start.setDate(start.getDate() - 7) // 默认最近7天
-  
+  start.setDate(start.getDate() - 6) // 包含今天共7天
+
+  const endStr = end.toISOString().split('T')[0]
+  const startStr = start.toISOString().split('T')[0]
+
+  return queryParams.value.startDate === startStr && queryParams.value.endDate === endStr
+})
+
+const isLast30Days = computed(() => {
+  const end = new Date()
+  const start = new Date()
+  start.setDate(start.getDate() - 29) // 包含今天共30天
+
+  const endStr = end.toISOString().split('T')[0]
+  const startStr = start.toISOString().split('T')[0]
+
+  return queryParams.value.startDate === startStr && queryParams.value.endDate === endStr
+})
+
+// 设置当天
+const setToday = () => {
+  const today = new Date()
+  const todayStr = today.toISOString().split('T')[0]
+
+  queryParams.value.startDate = todayStr
+  queryParams.value.endDate = todayStr
+  handleQuery()
+}
+
+// 设置最近7天
+const setLast7Days = () => {
+  const end = new Date()
+  const start = new Date()
+  start.setDate(start.getDate() - 6) // 包含今天共7天
+
   queryParams.value.endDate = end.toISOString().split('T')[0]
   queryParams.value.startDate = start.toISOString().split('T')[0]
+  handleQuery()
 }
 
 // 设置最近30天
 const setLast30Days = () => {
   const end = new Date()
   const start = new Date()
-  start.setDate(start.getDate() - 30)
-  
+  start.setDate(start.getDate() - 29) // 包含今天共30天
+
   queryParams.value.endDate = end.toISOString().split('T')[0]
   queryParams.value.startDate = start.toISOString().split('T')[0]
   handleQuery()
 }
 
-// 查询统计数据
+// 查询统计数据（排除系统管理员）
 const loadStatistics = async () => {
   if (!queryParams.value.startDate || !queryParams.value.endDate) {
     ElMessage.warning('请选择日期范围')
@@ -250,7 +329,9 @@ const loadStatistics = async () => {
   try {
     const res = await getWorkloadStatistics(queryParams.value)
     if (res.code === 200) {
-      statisticsList.value = res.data || []
+      // 过滤掉角色为 admin 的员工统计数据
+      const allData = res.data || []
+      statisticsList.value = allData.filter(stat => stat.employeeRole !== 'admin')
     } else {
       ElMessage.error(res.message || '查询失败')
     }
@@ -262,12 +343,13 @@ const loadStatistics = async () => {
   }
 }
 
-// 加载员工列表
+// 加载员工列表（排除系统管理员）
 const loadEmployeeList = async () => {
   try {
     const res = await getEmployeeList({ isActive: 1 })
     if (res.code === 200) {
-      employeeList.value = res.data || []
+      // 过滤掉角色为 admin 的员工
+      employeeList.value = (res.data || []).filter(emp => emp.role !== 'admin')
     }
   } catch (error) {
     console.error('查询员工列表失败:', error)
@@ -291,6 +373,276 @@ const toggleExpand = (empId) => {
 const previewImage = (url) => { if(url) previewUrl.value = url; }
 const closePreview = () => { previewUrl.value = null; }
 
+// 导出PDF功能（使用html2canvas解决中文显示问题）
+const exportToPDF = async () => {
+  if (statisticsList.value.length === 0) {
+    ElMessage.warning('暂无数据可导出')
+    return
+  }
+
+  exporting.value = true
+  try {
+    // 临时展开所有行以便截图
+    const originalExpandedRows = [...expandedRows.value]
+    expandedRows.value = statisticsList.value.map(s => s.employeeId)
+
+    // 等待DOM更新
+    await new Promise(resolve => setTimeout(resolve, 500))
+
+    // 创建PDF文档 (A4尺寸)
+    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pageWidth = pdf.internal.pageSize.getWidth()
+    const pageHeight = pdf.internal.pageSize.getHeight()
+    const margin = 15
+    let currentY = 15
+
+    // ========== 创建标题区域的HTML元素并转换为图片 ==========
+    const titleDiv = document.createElement('div')
+    titleDiv.style.cssText = `
+      width: 800px;
+      padding: 25px;
+      background: white;
+      font-family: 'Microsoft YaHei', 'SimHei', Arial, sans-serif;
+    `
+    titleDiv.innerHTML = `
+      <h1 style="text-align: center; font-size: 28px; margin: 0 0 18px 0; color: #1e40af; font-weight: bold;">工时与绩效统计报表</h1>
+      <p style="text-align: center; font-size: 16px; margin: 0 0 10px 0; color: #555;">统计时间: ${queryParams.value.startDate} 至 ${queryParams.value.endDate}</p>
+      <p style="text-align: center; font-size: 14px; margin: 0; color: #888;">导出时间: ${new Date().toLocaleString('zh-CN')}</p>
+    `
+    document.body.appendChild(titleDiv)
+
+    // 将标题转换为图片
+    const titleCanvas = await html2canvas(titleDiv, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      logging: false,
+      useCORS: true
+    })
+    const titleImgData = titleCanvas.toDataURL('image/png')
+    const titleImgWidth = pageWidth - 2 * margin
+    const titleImgHeight = (titleCanvas.height * titleImgWidth) / titleCanvas.width
+    pdf.addImage(titleImgData, 'PNG', margin, currentY, titleImgWidth, titleImgHeight)
+    currentY += titleImgHeight + 10
+    document.body.removeChild(titleDiv)
+
+    // 遍历每个员工的统计数据（优化版：合并HTML减少渲染次数）
+    for (let i = 0; i < statisticsList.value.length; i++) {
+      const stat = statisticsList.value[i]
+
+      // 检查是否需要新页面
+      if (currentY > pageHeight - 80) {
+        pdf.addPage()
+        currentY = 15
+      }
+
+      // ========== 构建员工完整信息的HTML（包括统计表格和详细记录文本） ==========
+      let employeeHTML = `
+        <h2 style="font-size: 20px; color: #2563eb; margin: 0 0 15px 0; font-weight: bold;">${i + 1}. ${stat.employeeName} (${getRoleName(stat.employeeRole)})</h2>
+        <table style="width: 100%; border-collapse: collapse; font-size: 15px; margin-bottom: 15px;">
+          <thead>
+            <tr style="background-color: #f3f4f6;">
+              <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">总任务数</th>
+              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">简单</th>
+              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">中等</th>
+              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">困难</th>
+              <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">总工作量</th>
+              <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">日均工作量</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 12px; text-align: left; border: 1px solid #e5e7eb;">${stat.totalTasks} 个</td>
+              <td style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; background-color: #dbeafe;">${stat.diff1Count || 0}</td>
+              <td style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; background-color: #fed7aa;">${stat.diff2Count || 0}</td>
+              <td style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; background-color: #fecaca;">${stat.diff3Count || 0}</td>
+              <td style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold; color: #2563eb;">${stat.totalWorkload.toFixed(1)}</td>
+              <td style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold; color: #15803d;">${stat.avgWorkloadPerDay.toFixed(2)}</td>
+            </tr>
+          </tbody>
+        </table>
+      `
+
+      // 如果有详细记录，只添加标题（图片将单独处理）
+      if (stat.details && stat.details.length > 0) {
+        employeeHTML += `<p style="font-size: 16px; color: #555; margin: 10px 0 8px 0; font-weight: bold;">详细记录:</p>`
+      }
+
+      // 创建包含所有文本信息的DOM元素
+      const employeeDiv = document.createElement('div')
+      employeeDiv.style.cssText = `
+        width: 900px;
+        padding: 20px;
+        background: white;
+        font-family: 'Microsoft YaHei', 'SimHei', Arial, sans-serif;
+      `
+      employeeDiv.innerHTML = employeeHTML
+      document.body.appendChild(employeeDiv)
+
+      // 一次性将员工所有文本信息转换为图片
+      const employeeCanvas = await html2canvas(employeeDiv, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        logging: false,
+        useCORS: true
+      })
+      const employeeImgData = employeeCanvas.toDataURL('image/png')
+      const employeeImgWidth = pageWidth - 2 * margin
+      const employeeImgHeight = (employeeCanvas.height * employeeImgWidth) / employeeCanvas.width
+
+      // 检查是否需要新页面
+      if (currentY + employeeImgHeight > pageHeight - 20) {
+        pdf.addPage()
+        currentY = 15
+      }
+
+      pdf.addImage(employeeImgData, 'PNG', margin, currentY, employeeImgWidth, employeeImgHeight)
+      currentY += employeeImgHeight + 5
+      document.body.removeChild(employeeDiv)
+
+      // ========== 添加任务图片（网格布局：每行3张） ==========
+      if (stat.details && stat.details.length > 0) {
+        // 筛选出有图片的记录
+        const detailsWithImages = stat.details.filter(d => d.imagePath)
+
+        if (detailsWithImages.length > 0) {
+          // 预加载所有图片
+          const imagePromises = detailsWithImages.map(detail => {
+            return new Promise((resolve) => {
+              const imgUrl = `http://localhost:8082/api/files/image/${detail.imagePath}`
+              const img = new Image()
+              img.crossOrigin = 'anonymous'
+
+              img.onload = () => resolve({ detail, img, success: true })
+              img.onerror = () => {
+                console.warn(`图片加载失败: ${imgUrl}`)
+                resolve({ detail, img: null, success: false })
+              }
+              img.src = imgUrl
+            })
+          })
+
+          const loadedImages = await Promise.all(imagePromises)
+          const successImages = loadedImages.filter(item => item.success)
+
+          // 按每行3张的方式分组
+          const imagesPerRow = 3
+          const rowHeight = 75    // 每行高度(mm)，包含图片和文字
+
+          for (let i = 0; i < successImages.length; i += imagesPerRow) {
+            const rowImages = successImages.slice(i, i + imagesPerRow)
+
+            // 检查是否需要新页面
+            if (currentY + rowHeight > pageHeight - 20) {
+              pdf.addPage()
+              currentY = 15
+            }
+
+            // 创建当前行的HTML（包含图片和详细信息）
+            let rowHTML = '<div style="display: flex; gap: 15px; margin-bottom: 10px;">'
+
+            for (let j = 0; j < rowImages.length; j++) {
+              const { detail, img } = rowImages[j]
+              const imgIndex = i + j + 1
+
+              // 将图片转换为base64（平衡质量和速度）
+              const canvas = document.createElement('canvas')
+              const maxSize = 400 // 图片最大尺寸(像素) - 平衡质量和速度
+              let width = img.width
+              let height = img.height
+
+              // 保持宽高比缩放
+              if (width > height) {
+                if (width > maxSize) {
+                  height = (maxSize / width) * height
+                  width = maxSize
+                }
+              } else {
+                if (height > maxSize) {
+                  width = (maxSize / height) * width
+                  height = maxSize
+                }
+              }
+
+              canvas.width = width
+              canvas.height = height
+              const ctx = canvas.getContext('2d')
+
+              // 使用高质量图像渲染
+              ctx.imageSmoothingEnabled = true
+              ctx.imageSmoothingQuality = 'high'
+              ctx.drawImage(img, 0, 0, width, height)
+
+              // 使用JPEG格式，质量0.85（平衡质量和文件大小）
+              const imgBase64 = canvas.toDataURL('image/jpeg', 0.85)
+
+              rowHTML += `
+                <div style="flex: 1; text-align: center;">
+                  <img src="${imgBase64}" style="width: 100%; height: auto; border: 1px solid #ddd; border-radius: 4px;" />
+                  <p style="font-size: 11px; margin: 5px 0 2px 0; color: #333; font-weight: bold;">[${imgIndex}] ${detail.workDate}</p>
+                  <p style="font-size: 10px; margin: 2px 0; color: #666;">${detail.customer || '无客户'}</p>
+                  <p style="font-size: 10px; margin: 2px 0; color: #666;">${detail.patternType || '无类型'} - 难度:${detail.difficulty}</p>
+                </div>
+              `
+            }
+
+            rowHTML += '</div>'
+
+            // 创建DOM元素并转换为图片
+            const rowDiv = document.createElement('div')
+            rowDiv.style.cssText = `
+              width: 900px;
+              padding: 15px;
+              background: white;
+              font-family: 'Microsoft YaHei', 'SimHei', Arial, sans-serif;
+            `
+            rowDiv.innerHTML = rowHTML
+            document.body.appendChild(rowDiv)
+
+            // 转换为canvas（平衡质量和速度）
+            const rowCanvas = await html2canvas(rowDiv, {
+              scale: 2,  // 2倍分辨率（平衡质量和速度）
+              backgroundColor: '#ffffff',
+              logging: false,
+              useCORS: true,
+              allowTaint: true,
+              imageTimeout: 0
+            })
+            const rowImgData = rowCanvas.toDataURL('image/png')
+            const rowImgWidth = pageWidth - 2 * margin
+            const rowImgHeight = (rowCanvas.height * rowImgWidth) / rowCanvas.width
+
+            // 再次检查是否需要新页面
+            if (currentY + rowImgHeight > pageHeight - 20) {
+              pdf.addPage()
+              currentY = 15
+            }
+
+            pdf.addImage(rowImgData, 'PNG', margin, currentY, rowImgWidth, rowImgHeight)
+            currentY += rowImgHeight + 3
+            document.body.removeChild(rowDiv)
+          }
+        }
+      }
+
+      currentY += 8
+    }
+
+    // 保存PDF
+    const filename = `工时统计_${queryParams.value.startDate}_${queryParams.value.endDate}.pdf`
+    pdf.save(filename)
+
+    ElMessage.success('PDF导出成功')
+
+    // 恢复原始展开状态
+    expandedRows.value = originalExpandedRows
+  } catch (error) {
+    console.error('导出PDF失败:', error)
+    ElMessage.error('导出PDF失败，请稍后重试')
+  } finally {
+    exporting.value = false
+  }
+}
+
 // 辅助函数
 const getRoleName = (role) => {
   const map = {
@@ -305,6 +657,12 @@ const getDifficultyClass = (diff) => {
   if (diff >= 3.0) return 'badge-red';
   if (diff >= 2.0) return 'badge-orange';
   return 'badge-green';
+};
+
+const getDifficultyText = (diff) => {
+  if (diff >= 3.0) return '困难';
+  if (diff >= 2.0) return '中等';
+  return '简单';
 };
 
 onMounted(() => {
@@ -350,12 +708,16 @@ onMounted(() => {
   }
 
   .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+
     .date-range-picker {
       display: flex;
       align-items: center;
       gap: 0.75rem;
       font-size: 0.875rem;
-      
+
       .label {
         color: #6b7280;
       }
@@ -395,15 +757,40 @@ onMounted(() => {
         color: #2563eb;
         font-weight: 500;
         cursor: pointer;
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-        transition: background-color 0.2s;
-        border: none;
-        background: none;
+        padding: 0.5rem 1rem;
+        border-radius: 0.375rem;
+        transition: all 0.2s;
+        border: 1px solid #e5e7eb;
+        background: #ffffff;
+        font-size: 0.875rem;
 
         &:hover {
           background-color: #eff6ff;
+          border-color: #2563eb;
         }
+
+        &.active {
+          background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+          color: #ffffff;
+          border-color: #2563eb;
+          box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
+        }
+      }
+    }
+
+    .export-btn {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border: none;
+      box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);
+      transition: all 0.3s;
+
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(16, 185, 129, 0.4);
+      }
+
+      &:active {
+        transform: translateY(0);
       }
     }
   }
@@ -428,7 +815,7 @@ onMounted(() => {
 /* Header Row */
 .stats-header {
   display: grid;
-  grid-template-columns: 3fr 2fr 4fr 2fr 1fr;
+  grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
   padding: 1rem 1.5rem;
   background-color: #f9fafb;
   border-bottom: 1px solid #f3f4f6;
@@ -444,12 +831,12 @@ onMounted(() => {
     grid-template-columns: repeat(3, 1fr);
     text-align: center;
   }
-  
-  .col-tasks, .col-workload, .col-action {
+
+  .col-tasks, .col-workload, .col-avg-workload, .col-action {
     text-align: center;
   }
 
-  .col-workload {
+  .col-workload, .col-avg-workload {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -471,7 +858,7 @@ onMounted(() => {
 
 .stats-row {
   display: grid;
-  grid-template-columns: 3fr 2fr 4fr 2fr 1fr;
+  grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
   padding: 1rem 1.5rem;
   align-items: center;
   cursor: pointer;
@@ -556,6 +943,19 @@ onMounted(() => {
       padding: 0.25rem 0.75rem;
       background-color: #eff6ff;
       color: #1d4ed8;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 0.875rem;
+    }
+  }
+
+  .col-avg-workload {
+    text-align: center;
+    .avg-workload-badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      background-color: #f0fdf4;
+      color: #15803d;
       border-radius: 9999px;
       font-weight: 700;
       font-size: 0.875rem;

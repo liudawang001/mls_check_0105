@@ -40,5 +40,10 @@ public class EmployeeVO implements Serializable {
      * 是否启用
      */
     private Integer isActive;
+
+    /**
+     * 备注
+     */
+    private String remark;
 }
 

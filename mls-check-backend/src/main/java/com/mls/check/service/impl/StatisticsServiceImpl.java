@@ -13,11 +13,12 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 统计服务实现类
@@ -77,12 +78,18 @@ public class StatisticsServiceImpl implements StatisticsService {
             int diff2Count = 0;
             int diff3Count = 0;
             double totalWorkload = 0.0;
-            
+            Set<LocalDate> workDates = new HashSet<LocalDate>();
+
             for (WorkRecord record : empRecords) {
+                // 收集实际工作日期
+                if (record.getWorkDate() != null) {
+                    workDates.add(record.getWorkDate());
+                }
+
                 BigDecimal difficulty = record.getDifficulty();
                 if (difficulty != null) {
                     totalWorkload += difficulty.doubleValue();
-                    
+
                     if (difficulty.compareTo(new BigDecimal("1.0")) == 0) {
                         diff1Count++;
                     } else if (difficulty.compareTo(new BigDecimal("2.0")) == 0) {
@@ -92,15 +99,19 @@ public class StatisticsServiceImpl implements StatisticsService {
                     }
                 }
             }
-            
+
             vo.setDiff1Count(diff1Count);
             vo.setDiff2Count(diff2Count);
             vo.setDiff3Count(diff3Count);
             vo.setTotalWorkload(totalWorkload);
-            
-            // 日均工作量
-            long days = ChronoUnit.DAYS.between(startDate, endDate) + 1;
-            vo.setAvgWorkloadPerDay(totalWorkload / days);
+
+            // 日均工作量：总工作量 ÷ 实际工作天数
+            int actualWorkDays = workDates.size();
+            if (actualWorkDays > 0) {
+                vo.setAvgWorkloadPerDay(totalWorkload / actualWorkDays);
+            } else {
+                vo.setAvgWorkloadPerDay(0.0);
+            }
             
             // 详细记录列表（转换为 VO）
             List<WorkRecordVO> detailVOs = new ArrayList<WorkRecordVO>();

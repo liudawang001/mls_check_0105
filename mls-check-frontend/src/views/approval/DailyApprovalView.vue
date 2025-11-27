@@ -133,7 +133,7 @@
                     class="difficulty-badge"
                     :class="getDifficultyClass(report.difficulty)"
                   >
-                    {{ report.difficulty.toFixed(1) }}
+                    {{ getDifficultyText(report.difficulty) }}
                   </div>
                 </div>
 
@@ -327,12 +327,13 @@ const otherWorks = computed(() => {
   return reportList.value.filter(r => r.isOtherWork === 1)
 })
 
-// 加载员工列表
+// 加载员工列表（排除系统管理员）
 const loadEmployeeList = async () => {
   try {
     const res = await getEmployeeList({ isActive: 1 })
     if (res.code === 200) {
-      employeeList.value = res.data || []
+      // 过滤掉角色为 admin 的员工
+      employeeList.value = (res.data || []).filter(emp => emp.role !== 'admin')
     }
   } catch (error) {
     console.error('查询员工列表失败:', error)
@@ -482,6 +483,12 @@ const getDifficultyClass = (diff) => {
   if (diff >= 3.0) return 'badge-red';
   if (diff >= 2.0) return 'badge-orange';
   return 'badge-green';
+};
+
+const getDifficultyText = (diff) => {
+  if (diff >= 3.0) return '困难';
+  if (diff >= 2.0) return '中等';
+  return '简单';
 };
 
 onMounted(() => {
