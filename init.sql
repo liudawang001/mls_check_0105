@@ -43,6 +43,7 @@ CREATE TABLE `work_records` (
   `work_date` DATE NOT NULL COMMENT '工作日期',
   `is_other_work` TINYINT NOT NULL DEFAULT 0 COMMENT '是否为其他工作: 0-任务 1-其他工作',
   `other_work_content` TEXT COMMENT '其他工作内容(仅当is_other_work=1时有值)',
+  `image_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '图片名(仅当is\\_other\\_work=0时有值)',
   `image_path` VARCHAR(255) COMMENT '图片存储路径(仅当is_other_work=0时有值)',
   `difficulty` DECIMAL(2,1) COMMENT '难度: 3.0/2.0/1.0(仅当is_other_work=0时有值)',
   `customer` VARCHAR(100) COMMENT '客户名称(仅当is_other_work=0时有值)',
@@ -87,7 +88,7 @@ CREATE TABLE `system_params` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统参数表';
 
 -- ============================================
--- 5. 操作日志表 (operation_logs) - 可选
+-- 4. 操作日志表 (operation_logs) - 可选
 -- ============================================
 DROP TABLE IF EXISTS `operation_logs`;
 CREATE TABLE `operation_logs` (
@@ -112,6 +113,24 @@ CREATE TABLE `operation_logs` (
   KEY `idx_created_at` (`created_at`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='操作日志表';
+
+-- ============================================
+-- 5. 数据向量表 (data_vector)
+-- ============================================
+DROP TABLE IF EXISTS `data_vector`;
+CREATE TABLE `data_vector`  (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `filename` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '图片名称',
+  `color` blob NULL COMMENT 'color特征向量',
+  `glcm` blob NULL COMMENT 'glcm特征向量',
+  `lbp` blob NULL COMMENT 'lbp特征向量',
+  `vgg` blob NULL COMMENT 'vgg特征向量',
+  `vit` blob NULL COMMENT 'vit特征向量',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = DYNAMIC;
+
+SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================
 -- 初始化数据

@@ -73,7 +73,7 @@ function handleClick() {
         :type="difficultyColor"
         size="small"
       >
-        {{ task.difficultyLabel || task.difficulty }}
+        {{ Number(task.difficulty).toFixed(1) }}
       </el-tag>
     </div>
 

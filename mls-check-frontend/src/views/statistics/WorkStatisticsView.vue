@@ -46,28 +46,69 @@
 
         <!-- 导出PDF按钮 -->
         <el-button
+          v-if="!showExportSelection"
           type="primary"
           :icon="Download"
-          @click="exportToPDF"
-          :loading="exporting"
+          @click="showExportSelectionMode"
           class="export-btn"
         >
           导出PDF
         </el-button>
+
+        <!-- 导出选择模式下的按钮组 -->
+        <div v-else class="export-actions">
+          <el-button
+            type="success"
+            :icon="Download"
+            @click="confirmExportToPDF"
+            :loading="exporting"
+            :disabled="selectedEmployees.length === 0"
+          >
+            确认导出 ({{ selectedEmployees.length }})
+          </el-button>
+          <el-button
+            @click="cancelExportSelection"
+          >
+            取消
+          </el-button>
+        </div>
       </div>
     </header>
+
+    <!-- PDF导出进度条 -->
+    <div v-if="exporting" class="export-progress-bar">
+      <div class="progress-content">
+        <div class="progress-info">
+          <span class="progress-text">{{ exportStage }}</span>
+          <span class="progress-percentage">{{ exportProgress }}%</span>
+        </div>
+        <el-progress
+          :percentage="exportProgress"
+          :stroke-width="8"
+          :show-text="false"
+          status="success"
+        />
+      </div>
+    </div>
 
     <!-- 内容区域 -->
     <div class="content-area" v-loading="loading">
       <div class="stats-card-container">
         <!-- 表头 -->
-        <div class="stats-header">
+        <div class="stats-header" :class="{ 'no-checkbox': !showExportSelection }">
+          <div v-if="showExportSelection" class="col-checkbox">
+            <el-checkbox
+              v-model="isAllSelected"
+              :indeterminate="isIndeterminate"
+              @change="handleSelectAll"
+            />
+          </div>
           <div class="col-employee">员工信息</div>
           <div class="col-tasks">总任务数</div>
           <div class="col-difficulty">
-            <span>简单</span>
-            <span>中等</span>
-            <span>困难</span>
+            <span>1.0</span>
+            <span>2.0</span>
+            <span>3.0</span>
           </div>
           <div class="col-workload">
             总工作量
@@ -88,7 +129,15 @@
         <div v-if="statisticsList.length > 0">
           <div v-for="stat in statisticsList" :key="stat.employeeId" class="stats-row-wrapper">
             <!-- 统计行 -->
-            <div class="stats-row" @click="toggleExpand(stat.employeeId)" :class="{'expanded': expandedRows.includes(stat.employeeId)}">
+            <div class="stats-row" @click="toggleExpand(stat.employeeId)" :class="{'expanded': expandedRows.includes(stat.employeeId), 'no-checkbox': !showExportSelection}">
+              <!-- 选择框 -->
+              <div v-if="showExportSelection" class="col-checkbox" @click.stop>
+                <el-checkbox
+                  :model-value="selectedEmployees.includes(stat.employeeId)"
+                  @change="(val) => handleSelectEmployee(stat.employeeId, val)"
+                />
+              </div>
+
               <!-- 员工信息 -->
               <div class="col-employee">
                 <div class="avatar">
@@ -224,7 +273,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Calendar, InfoFilled, ArrowDown, List, Picture, Close, Download
@@ -233,6 +282,7 @@ import { getWorkloadStatistics } from '@/api/statistics'
 import { getEmployeeList } from '@/api/employee'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
+import { getPDFImageProcessor, cleanupPDFImageProcessor, PDFImageProcessor } from '@/utils/pdfExportHelper'
 
 // 查询参数
 const queryParams = ref({
@@ -248,6 +298,10 @@ const loading = ref(false)
 const expandedRows = ref([])
 const previewUrl = ref(null)
 const exporting = ref(false)
+const exportProgress = ref(0) // PDF导出进度（0-100）
+const exportStage = ref('') // 当前导出阶段描述
+const showExportSelection = ref(false) // 是否显示导出选择模式
+const selectedEmployees = ref([]) // 选中的员工ID列表
 
 // 初始化日期（默认当天）
 const initDate = () => {
@@ -332,6 +386,8 @@ const loadStatistics = async () => {
       // 过滤掉角色为 admin 的员工统计数据
       const allData = res.data || []
       statisticsList.value = allData.filter(stat => stat.employeeRole !== 'admin')
+      // 默认全选
+      selectedEmployees.value = statisticsList.value.map(s => s.employeeId)
     } else {
       ElMessage.error(res.message || '查询失败')
     }
@@ -373,21 +429,104 @@ const toggleExpand = (empId) => {
 const previewImage = (url) => { if(url) previewUrl.value = url; }
 const closePreview = () => { previewUrl.value = null; }
 
-// 导出PDF功能（使用html2canvas解决中文显示问题）
+// 全选/反选逻辑
+const isAllSelected = computed({
+  get: () => statisticsList.value.length > 0 && selectedEmployees.value.length === statisticsList.value.length,
+  set: (val) => {
+    handleSelectAll(val)
+  }
+})
+
+const isIndeterminate = computed(() => {
+  return selectedEmployees.value.length > 0 && selectedEmployees.value.length < statisticsList.value.length
+})
+
+const handleSelectAll = (val) => {
+  if (val) {
+    selectedEmployees.value = statisticsList.value.map(s => s.employeeId)
+  } else {
+    selectedEmployees.value = []
+  }
+}
+
+const handleSelectEmployee = (id, val) => {
+  if (val) {
+    selectedEmployees.value.push(id)
+  } else {
+    const index = selectedEmployees.value.indexOf(id)
+    if (index > -1) {
+      selectedEmployees.value.splice(index, 1)
+    }
+  }
+}
+
+// 显示导出选择模式
+const showExportSelectionMode = () => {
+  if (statisticsList.value.length === 0) {
+    ElMessage.warning('暂无数据可导出')
+    return
+  }
+  showExportSelection.value = true
+  // 默认全选
+  selectedEmployees.value = statisticsList.value.map(s => s.employeeId)
+}
+
+// 取消导出选择
+const cancelExportSelection = () => {
+  showExportSelection.value = false
+  selectedEmployees.value = []
+}
+
+// 确认导出PDF
+const confirmExportToPDF = async () => {
+  if (selectedEmployees.value.length === 0) {
+    ElMessage.warning('请至少选择一个员工')
+    return
+  }
+  await exportToPDF()
+  // 导出成功后退出选择模式
+  showExportSelection.value = false
+}
+
+// 导出PDF功能（Web Worker优化版：图片处理在后台线程，不阻塞主线程）
 const exportToPDF = async () => {
   if (statisticsList.value.length === 0) {
     ElMessage.warning('暂无数据可导出')
     return
   }
 
+  if (selectedEmployees.value.length === 0) {
+    ElMessage.warning('请至少选择一名员工进行导出')
+    return
+  }
+
+  // 检查浏览器支持
+  const useWorker = PDFImageProcessor.isSupported()
+  if (!useWorker) {
+    ElMessage.warning('您的浏览器不支持Web Worker加速，将使用传统方式导出（可能较慢）')
+  }
+
   exporting.value = true
+  exportProgress.value = 0
+  exportStage.value = '准备导出...'
+
+  // 显示进度提示
+  const loadingMsg = ElMessage({
+    message: '正在生成PDF，请稍候...',
+    type: 'info',
+    duration: 0,
+    showClose: false
+  })
+
   try {
     // 临时展开所有行以便截图
     const originalExpandedRows = [...expandedRows.value]
     expandedRows.value = statisticsList.value.map(s => s.employeeId)
 
-    // 等待DOM更新
-    await new Promise(resolve => setTimeout(resolve, 500))
+    // 等待DOM更新（减少等待时间）
+    exportStage.value = '渲染页面...'
+    exportProgress.value = 5
+    await new Promise(resolve => setTimeout(resolve, 300))
 
     // 创建PDF文档 (A4尺寸)
     const pdf = new jsPDF('p', 'mm', 'a4')
@@ -397,6 +536,9 @@ const exportToPDF = async () => {
     let currentY = 15
 
     // ========== 创建标题区域的HTML元素并转换为图片 ==========
+    exportStage.value = '生成标题...'
+    exportProgress.value = 10
+
     const titleDiv = document.createElement('div')
     titleDiv.style.cssText = `
       width: 800px;
@@ -411,23 +553,26 @@ const exportToPDF = async () => {
     `
     document.body.appendChild(titleDiv)
 
-    // 将标题转换为图片
+    // 将标题转换为图片（保持高质量）
     const titleCanvas = await html2canvas(titleDiv, {
-      scale: 2,
+      scale: 2,  // 使用2倍scale保证清晰度
       backgroundColor: '#ffffff',
       logging: false,
       useCORS: true
     })
-    const titleImgData = titleCanvas.toDataURL('image/png')
+    const titleImgData = titleCanvas.toDataURL('image/jpeg', 0.92)  // 使用高质量JPEG
     const titleImgWidth = pageWidth - 2 * margin
     const titleImgHeight = (titleCanvas.height * titleImgWidth) / titleCanvas.width
-    pdf.addImage(titleImgData, 'PNG', margin, currentY, titleImgWidth, titleImgHeight)
+    pdf.addImage(titleImgData, 'JPEG', margin, currentY, titleImgWidth, titleImgHeight)
     currentY += titleImgHeight + 10
     document.body.removeChild(titleDiv)
 
     // 遍历每个员工的统计数据（优化版：合并HTML减少渲染次数）
-    for (let i = 0; i < statisticsList.value.length; i++) {
-      const stat = statisticsList.value[i]
+    // 过滤出选中的员工
+    const targetList = statisticsList.value.filter(s => selectedEmployees.value.includes(s.employeeId))
+    
+    for (let i = 0; i < targetList.length; i++) {
+      const stat = targetList[i]
 
       // 检查是否需要新页面
       if (currentY > pageHeight - 80) {
@@ -442,9 +587,9 @@ const exportToPDF = async () => {
           <thead>
             <tr style="background-color: #f3f4f6;">
               <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">总任务数</th>
-              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">简单</th>
-              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">中等</th>
-              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">困难</th>
+              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">1.0</th>
+              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">2.0</th>
+              <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">3.0</th>
               <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">总工作量</th>
               <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">日均工作量</th>
             </tr>
@@ -478,14 +623,14 @@ const exportToPDF = async () => {
       employeeDiv.innerHTML = employeeHTML
       document.body.appendChild(employeeDiv)
 
-      // 一次性将员工所有文本信息转换为图片
+      // 一次性将员工所有文本信息转换为图片（保持高质量）
       const employeeCanvas = await html2canvas(employeeDiv, {
-        scale: 2,
+        scale: 2,  // 使用2倍scale保证文字清晰
         backgroundColor: '#ffffff',
         logging: false,
         useCORS: true
       })
-      const employeeImgData = employeeCanvas.toDataURL('image/png')
+      const employeeImgData = employeeCanvas.toDataURL('image/jpeg', 0.92)  // 使用高质量JPEG
       const employeeImgWidth = pageWidth - 2 * margin
       const employeeImgHeight = (employeeCanvas.height * employeeImgWidth) / employeeCanvas.width
 
@@ -495,41 +640,80 @@ const exportToPDF = async () => {
         currentY = 15
       }
 
-      pdf.addImage(employeeImgData, 'PNG', margin, currentY, employeeImgWidth, employeeImgHeight)
+      pdf.addImage(employeeImgData, 'JPEG', margin, currentY, employeeImgWidth, employeeImgHeight)
       currentY += employeeImgHeight + 5
       document.body.removeChild(employeeDiv)
 
-      // ========== 添加任务图片（网格布局：每行3张） ==========
+      // ========== 添加任务图片（使用Web Worker处理） ==========
       if (stat.details && stat.details.length > 0) {
         // 筛选出有图片的记录
         const detailsWithImages = stat.details.filter(d => d.imagePath)
 
         if (detailsWithImages.length > 0) {
-          // 预加载所有图片
-          const imagePromises = detailsWithImages.map(detail => {
-            return new Promise((resolve) => {
-              const imgUrl = `http://localhost:8082/api/files/image/${detail.imagePath}`
-              const img = new Image()
-              img.crossOrigin = 'anonymous'
+          exportStage.value = `处理 ${stat.employeeName} 的图片...`
 
-              img.onload = () => resolve({ detail, img, success: true })
-              img.onerror = () => {
-                console.warn(`图片加载失败: ${imgUrl}`)
-                resolve({ detail, img: null, success: false })
+          let processedImages = []
+
+          if (useWorker) {
+            // 使用Web Worker处理图片（后台线程，不阻塞UI）
+            const processor = getPDFImageProcessor()
+
+            // 准备可序列化的数据（只传递必要字段）
+            const imageDataList = detailsWithImages.map(detail => ({
+              imagePath: detail.imagePath,
+              workDate: detail.workDate,
+              customer: detail.customer,
+              patternType: detail.patternType,
+              difficulty: detail.difficulty,
+              orderType: detail.orderType
+            }))
+
+            processedImages = await processor.processImages(
+              imageDataList,
+              {
+                maxSize: 600,      // 从300提升到600，提高清晰度
+                quality: 0.85,     // 从0.75提升到0.85，减少压缩损失
+                baseUrl: 'http://localhost:8082'
+              },
+              (progress) => {
+                // 更新进度：15-85%区间分配给图片处理
+                const baseProgress = 15
+                const progressRange = 70
+                const employeeProgress = (targetList.indexOf(stat) / targetList.length) * progressRange
+                const imageProgress = (progress.percentage / 100) * (progressRange / targetList.length)
+                exportProgress.value = Math.round(baseProgress + employeeProgress + imageProgress)
               }
-              img.src = imgUrl
-            })
-          })
+            )
 
-          const loadedImages = await Promise.all(imagePromises)
-          const successImages = loadedImages.filter(item => item.success)
+            // 过滤成功的图片
+            processedImages = processedImages.filter(item => item.success)
+          } else {
+            // 降级方案：使用传统方式加载图片
+            const imagePromises = detailsWithImages.map(detail => {
+              return new Promise((resolve) => {
+                const imgUrl = `http://localhost:8082/api/files/image/${detail.imagePath}`
+                const img = new Image()
+                img.crossOrigin = 'anonymous'
+
+                img.onload = () => resolve({ detail, img, success: true })
+                img.onerror = () => {
+                  console.warn(`图片加载失败: ${imgUrl}`)
+                  resolve({ detail, img: null, success: false })
+                }
+                img.src = imgUrl
+              })
+            })
+
+            const loadedImages = await Promise.all(imagePromises)
+            processedImages = loadedImages.filter(item => item.success)
+          }
 
           // 按每行3张的方式分组
           const imagesPerRow = 3
           const rowHeight = 75    // 每行高度(mm)，包含图片和文字
 
-          for (let i = 0; i < successImages.length; i += imagesPerRow) {
-            const rowImages = successImages.slice(i, i + imagesPerRow)
+          for (let i = 0; i < processedImages.length; i += imagesPerRow) {
+            const rowImages = processedImages.slice(i, i + imagesPerRow)
 
             // 检查是否需要新页面
             if (currentY + rowHeight > pageHeight - 20) {
@@ -541,39 +725,53 @@ const exportToPDF = async () => {
             let rowHTML = '<div style="display: flex; gap: 15px; margin-bottom: 10px;">'
 
             for (let j = 0; j < rowImages.length; j++) {
-              const { detail, img } = rowImages[j]
+              const imageItem = rowImages[j]
               const imgIndex = i + j + 1
 
-              // 将图片转换为base64（平衡质量和速度）
-              const canvas = document.createElement('canvas')
-              const maxSize = 400 // 图片最大尺寸(像素) - 平衡质量和速度
-              let width = img.width
-              let height = img.height
+              // 获取图片base64数据
+              let imgBase64
+              let detail
 
-              // 保持宽高比缩放
-              if (width > height) {
-                if (width > maxSize) {
-                  height = (maxSize / width) * height
-                  width = maxSize
-                }
+              if (useWorker) {
+                // Worker已经处理好的base64数据
+                imgBase64 = imageItem.base64
+                detail = imageItem
               } else {
-                if (height > maxSize) {
-                  width = (maxSize / height) * width
-                  height = maxSize
+                // 传统方式：需要手动处理图片
+                const { detail: itemDetail, img } = imageItem
+                detail = itemDetail
+
+                // 将图片转换为base64（平衡质量和性能）
+                const canvas = document.createElement('canvas')
+                const maxSize = 600 // 提升到600，保持清晰度
+                let width = img.width
+                let height = img.height
+
+                // 保持宽高比缩放
+                if (width > height) {
+                  if (width > maxSize) {
+                    height = (maxSize / width) * height
+                    width = maxSize
+                  }
+                } else {
+                  if (height > maxSize) {
+                    width = (maxSize / height) * width
+                    height = maxSize
+                  }
                 }
+
+                canvas.width = width
+                canvas.height = height
+                const ctx = canvas.getContext('2d')
+
+                // 使用高质量图像渲染
+                ctx.imageSmoothingEnabled = true
+                ctx.imageSmoothingQuality = 'high'  // 使用high质量
+                ctx.drawImage(img, 0, 0, width, height)
+
+                // 使用JPEG格式，质量0.85（平衡文件大小和清晰度）
+                imgBase64 = canvas.toDataURL('image/jpeg', 0.85)
               }
-
-              canvas.width = width
-              canvas.height = height
-              const ctx = canvas.getContext('2d')
-
-              // 使用高质量图像渲染
-              ctx.imageSmoothingEnabled = true
-              ctx.imageSmoothingQuality = 'high'
-              ctx.drawImage(img, 0, 0, width, height)
-
-              // 使用JPEG格式，质量0.85（平衡质量和文件大小）
-              const imgBase64 = canvas.toDataURL('image/jpeg', 0.85)
 
               rowHTML += `
                 <div style="flex: 1; text-align: center;">
@@ -598,16 +796,16 @@ const exportToPDF = async () => {
             rowDiv.innerHTML = rowHTML
             document.body.appendChild(rowDiv)
 
-            // 转换为canvas（平衡质量和速度）
+            // 转换为canvas（平衡质量和性能）
             const rowCanvas = await html2canvas(rowDiv, {
-              scale: 2,  // 2倍分辨率（平衡质量和速度）
+              scale: 2,  // 提升到2，保证清晰度
               backgroundColor: '#ffffff',
               logging: false,
               useCORS: true,
               allowTaint: true,
               imageTimeout: 0
             })
-            const rowImgData = rowCanvas.toDataURL('image/png')
+            const rowImgData = rowCanvas.toDataURL('image/jpeg', 0.90)  // 提升JPEG质量到0.90
             const rowImgWidth = pageWidth - 2 * margin
             const rowImgHeight = (rowCanvas.height * rowImgWidth) / rowCanvas.width
 
@@ -617,7 +815,7 @@ const exportToPDF = async () => {
               currentY = 15
             }
 
-            pdf.addImage(rowImgData, 'PNG', margin, currentY, rowImgWidth, rowImgHeight)
+            pdf.addImage(rowImgData, 'JPEG', margin, currentY, rowImgWidth, rowImgHeight)
             currentY += rowImgHeight + 3
             document.body.removeChild(rowDiv)
           }
@@ -628,20 +826,40 @@ const exportToPDF = async () => {
     }
 
     // 保存PDF
+    exportStage.value = '保存文件...'
+    exportProgress.value = 95
+
     const filename = `工时统计_${queryParams.value.startDate}_${queryParams.value.endDate}.pdf`
     pdf.save(filename)
 
-    ElMessage.success('PDF导出成功')
+    exportProgress.value = 100
+
+    // 关闭加载提示
+    loadingMsg.close()
+    ElMessage.success(`PDF导出成功！${useWorker ? '（已使用Web Worker加速）' : ''}`)
 
     // 恢复原始展开状态
     expandedRows.value = originalExpandedRows
   } catch (error) {
     console.error('导出PDF失败:', error)
+    loadingMsg.close()
     ElMessage.error('导出PDF失败，请稍后重试')
   } finally {
     exporting.value = false
+    exportProgress.value = 0
+    exportStage.value = ''
+
+    // 清理Worker资源（如果使用了）
+    if (useWorker) {
+      cleanupPDFImageProcessor()
+    }
   }
 }
+
+// 组件卸载时清理Worker
+onBeforeUnmount(() => {
+  cleanupPDFImageProcessor()
+})
 
 // 辅助函数
 const getRoleName = (role) => {
@@ -660,9 +878,7 @@ const getDifficultyClass = (diff) => {
 };
 
 const getDifficultyText = (diff) => {
-  if (diff >= 3.0) return '困难';
-  if (diff >= 2.0) return '中等';
-  return '简单';
+  return Number(diff).toFixed(1);
 };
 
 onMounted(() => {
@@ -793,6 +1009,56 @@ onMounted(() => {
         transform: translateY(0);
       }
     }
+
+    .export-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+  }
+}
+
+/* PDF导出进度条 */
+.export-progress-bar {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-bottom: 1px solid #bfdbfe;
+  padding: 1rem 1.5rem;
+  animation: slideDown 0.3s ease-out;
+
+  .progress-content {
+    max-width: 600px;
+    margin: 0 auto;
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+
+      .progress-text {
+        font-size: 0.875rem;
+        color: #1e40af;
+        font-weight: 500;
+      }
+
+      .progress-percentage {
+        font-size: 0.875rem;
+        color: #3b82f6;
+        font-weight: 600;
+        font-family: monospace;
+      }
+    }
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -815,7 +1081,7 @@ onMounted(() => {
 /* Header Row */
 .stats-header {
   display: grid;
-  grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
+  grid-template-columns: 50px 3fr 2fr 4fr 2fr 2fr 1fr;
   padding: 1rem 1.5rem;
   background-color: #f9fafb;
   border-bottom: 1px solid #f3f4f6;
@@ -825,6 +1091,16 @@ onMounted(() => {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   align-items: center;
+
+  /* 没有勾选框时的布局 */
+  &.no-checkbox {
+    grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
+  }
+
+  .col-checkbox {
+    display: flex;
+    justify-content: center;
+  }
 
   .col-difficulty {
     display: grid;
@@ -858,11 +1134,16 @@ onMounted(() => {
 
 .stats-row {
   display: grid;
-  grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
+  grid-template-columns: 50px 3fr 2fr 4fr 2fr 2fr 1fr;
   padding: 1rem 1.5rem;
   align-items: center;
   cursor: pointer;
   transition: background-color 0.2s;
+
+  /* 没有勾选框时的布局 */
+  &.no-checkbox {
+    grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
+  }
 
   &:hover {
     background-color: rgba(59, 130, 246, 0.05);
@@ -870,6 +1151,11 @@ onMounted(() => {
 
   &.expanded {
     background-color: #f8fafc;
+  }
+
+  .col-checkbox {
+    display: flex;
+    justify-content: center;
   }
 
   .col-employee {

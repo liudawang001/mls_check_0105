@@ -104,18 +104,28 @@
         class="param-form"
       >
         <el-form-item label="参数名称" prop="paramLabel">
-          <el-input v-model="form.paramLabel" placeholder="请输入显示的名称，如：简单" />
+          <el-input
+            v-model="form.paramLabel"
+            placeholder="请输入参数名称"
+            @input="handleParamLabelChange"
+          />
+          
         </el-form-item>
+
+        <!-- 编辑模式下才显示参数值和排序号 -->
+        <template v-if="isEdit">
+          <el-form-item label="参数值" prop="paramValue">
+            <el-input v-model="form.paramValue" placeholder="请输入实际值，如：1" />
+            <div class="form-tip">系统内部使用的值，通常为数字或编码</div>
+          </el-form-item>
+
+          <el-form-item label="排序号" prop="sortOrder">
+            <el-input-number v-model="form.sortOrder" :min="0" :max="999" controls-position="right" />
+            <div class="form-tip">数值越小越靠前</div>
+          </el-form-item>
+        </template>
+
         
-        <el-form-item label="参数值" prop="paramValue">
-          <el-input v-model="form.paramValue" placeholder="请输入实际值，如：1" />
-          <div class="form-tip">系统内部使用的值，通常为数字或编码</div>
-        </el-form-item>
-        
-        <el-form-item label="排序号" prop="sortOrder">
-          <el-input-number v-model="form.sortOrder" :min="0" :max="999" controls-position="right" />
-          <div class="form-tip">数值越小越靠前</div>
-        </el-form-item>
       </el-form>
       
       <template #footer>
@@ -210,9 +220,17 @@ const handleAdd = () => {
     paramType: currentType.value.value,
     paramLabel: '',
     paramValue: '',
-    sortOrder: 0
+    sortOrder: null  // 新增时不需要排序号，后端自动生成
   }
   dialogVisible.value = true
+}
+
+// 参数名称变化时，自动设置参数值（仅新增模式）
+const handleParamLabelChange = (value) => {
+  if (!isEdit.value) {
+    // 新增模式下，参数值自动取参数名称的值
+    form.value.paramValue = value
+  }
 }
 
 // 编辑
@@ -246,14 +264,22 @@ const handleDelete = async (row) => {
 // 提交
 const handleSubmit = async () => {
   if (!formRef.value) return
-  
+
   await formRef.value.validate(async (valid) => {
     if (valid) {
       submitting.value = true
       try {
+        // 准备提交数据
+        const submitData = { ...form.value }
+
+        // 新增模式下，不传递sortOrder（后端自动生成）
+        if (!isEdit.value) {
+          delete submitData.sortOrder
+        }
+
         const api = isEdit.value ? updateSystemParam : addSystemParam
-        const res = await api(form.value)
-        
+        const res = await api(submitData)
+
         if (res.code === 200) {
           ElMessage.success(isEdit.value ? '修改成功' : '新增成功')
           dialogVisible.value = false

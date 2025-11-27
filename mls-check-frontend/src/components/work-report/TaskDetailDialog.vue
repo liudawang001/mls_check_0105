@@ -488,7 +488,7 @@ function getDifficultyTagType(difficulty) {
                         effect="plain"
                         size="small"
                       >
-                        {{ detail.difficulty }}
+                        {{ Number(detail.difficulty).toFixed(1) }}
                       </el-tag>
                       <span v-else>-</span>
                     </div>

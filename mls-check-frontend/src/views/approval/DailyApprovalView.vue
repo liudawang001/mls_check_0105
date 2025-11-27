@@ -334,6 +334,11 @@ const loadEmployeeList = async () => {
     if (res.code === 200) {
       // 过滤掉角色为 admin 的员工
       employeeList.value = (res.data || []).filter(emp => emp.role !== 'admin')
+
+      // 默认选中第一位员工
+      if (employeeList.value.length > 0 && !queryParams.value.employeeId) {
+        queryParams.value.employeeId = employeeList.value[0].employeeId
+      }
     }
   } catch (error) {
     console.error('查询员工列表失败:', error)
@@ -486,13 +491,11 @@ const getDifficultyClass = (diff) => {
 };
 
 const getDifficultyText = (diff) => {
-  if (diff >= 3.0) return '困难';
-  if (diff >= 2.0) return '中等';
-  return '简单';
+  return Number(diff).toFixed(1);
 };
 
-onMounted(() => {
-  loadEmployeeList()
+onMounted(async () => {
+  await loadEmployeeList()
   loadReportList()
 })
 </script>
