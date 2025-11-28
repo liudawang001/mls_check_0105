@@ -202,7 +202,7 @@
                     <!-- 图片区 -->
                     <div class="card-image">
                       <template v-if="report.imageUrl">
-                        <img :src="report.imageUrl" />
+                        <img v-lazy="report.imageUrl" />
                         <div class="hover-overlay"></div>
                       </template>
                       <template v-else>
@@ -284,6 +284,19 @@ import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import { getPDFImageProcessor, cleanupPDFImageProcessor, PDFImageProcessor } from '@/utils/pdfExportHelper'
 
+// ============================================
+// 防抖工具函数（避免频繁请求）
+// ============================================
+const debounce = (fn, delay = 300) => {
+  let timer = null
+  return (...args) => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      fn.apply(this, args)
+    }, delay)
+  }
+}
+
 // 查询参数
 const queryParams = ref({
   startDate: '',
@@ -340,17 +353,17 @@ const isLast30Days = computed(() => {
   return queryParams.value.startDate === startStr && queryParams.value.endDate === endStr
 })
 
-// 设置当天
+// 设置当天（使用立即执行，按钮点击是明确意图）
 const setToday = () => {
   const today = new Date()
   const todayStr = today.toISOString().split('T')[0]
 
   queryParams.value.startDate = todayStr
   queryParams.value.endDate = todayStr
-  handleQuery()
+  handleQueryImmediate()
 }
 
-// 设置最近7天
+// 设置最近7天（使用立即执行）
 const setLast7Days = () => {
   const end = new Date()
   const start = new Date()
@@ -358,10 +371,10 @@ const setLast7Days = () => {
 
   queryParams.value.endDate = end.toISOString().split('T')[0]
   queryParams.value.startDate = start.toISOString().split('T')[0]
-  handleQuery()
+  handleQueryImmediate()
 }
 
-// 设置最近30天
+// 设置最近30天（使用立即执行）
 const setLast30Days = () => {
   const end = new Date()
   const start = new Date()
@@ -369,7 +382,7 @@ const setLast30Days = () => {
 
   queryParams.value.endDate = end.toISOString().split('T')[0]
   queryParams.value.startDate = start.toISOString().split('T')[0]
-  handleQuery()
+  handleQueryImmediate()
 }
 
 // 查询统计数据（排除系统管理员）
@@ -412,8 +425,13 @@ const loadEmployeeList = async () => {
   }
 }
 
-// 事件处理
-const handleQuery = () => {
+// 事件处理（防抖版本：避免日期快速切换时发送过多请求）
+const handleQuery = debounce(() => {
+  loadStatistics()
+}, 300)
+
+// 立即执行查询（用于按钮点击等需要立即响应的场景）
+const handleQueryImmediate = () => {
   loadStatistics()
 }
 

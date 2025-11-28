@@ -3,7 +3,7 @@
  * 新增其他工作弹窗组件
  * 专门用于录入其他工作类型的记录（isOtherWork=1）
  */
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Document, Calendar, Check, Close } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
@@ -75,7 +75,10 @@ const dialogTitle = computed(() => isEditMode.value ? '编辑其他工作' : '�
 // 监听弹窗打开，初始化表单
 watch(() => props.visible, (val) => {
   if (val) {
-    resetForm()
+    // 使用 nextTick 确保 DOM 渲染完成后再清除验证状态
+    nextTick(() => {
+      resetForm()
+    })
   }
 })
 
@@ -83,6 +86,9 @@ watch(() => props.visible, (val) => {
  * 重置表单
  */
 function resetForm() {
+  // 先清除表单验证状态（重要：避免上次验证错误残留）
+  formRef.value?.clearValidate()
+
   if (isEditMode.value && props.editData) {
     // 编辑模式：填充现有数据
     form.value.workDate = props.editData.workDate || workDateStr.value
@@ -92,7 +98,6 @@ function resetForm() {
     form.value.workDate = workDateStr.value
     form.value.otherWorkContent = ''
   }
-  formRef.value?.clearValidate()
 }
 
 /**

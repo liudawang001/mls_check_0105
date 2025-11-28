@@ -3,7 +3,7 @@
  * 新增任务弹窗组件
  * 优化版本：增强视觉效果和用户体验
  */
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Calendar, User, Picture, Document, EditPen, Delete, Check } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
@@ -97,7 +97,10 @@ const dialogTitle = computed(() => isEditMode.value ? '编辑任务' : '新增�
 // 监听弹窗打开，初始化表单
 watch(() => props.visible, (val) => {
   if (val) {
-    resetForm()
+    // 使用 nextTick 确保 DOM 渲染完成后再清除验证状态
+    nextTick(() => {
+      resetForm()
+    })
   }
 })
 
@@ -105,6 +108,9 @@ watch(() => props.visible, (val) => {
  * 重置表单
  */
 function resetForm() {
+  // 先清除表单验证状态（重要：避免上次验证错误残留）
+  formRef.value?.clearValidate()
+
   if (isEditMode.value && props.editData) {
     // 编辑模式：填充现有数据
     form.workDate = props.editData.workDate || workDateStr.value
@@ -302,7 +308,7 @@ async function handleSubmit() {
             </div>
           </el-upload>
           <div v-else class="image-preview">
-            <el-image :src="imagePreviewUrl" fit="contain" />
+            <el-image :src="imagePreviewUrl" fit="contain" lazy />
             <div class="image-info">
               <el-icon><Picture /></el-icon>
               <span class="image-name">{{ form.imageName }}</span>

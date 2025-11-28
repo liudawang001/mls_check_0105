@@ -41,26 +41,39 @@ public class StatisticsServiceImpl implements StatisticsService {
         // 1. 查询时间范围内的所有任务记录（不包括其他工作）
         List<WorkRecord> records = workRecordMapper.selectByDateRange(startDate, endDate, employeeId);
 
-        // 2. 按员工分组
+        // 2. 按员工分组，同时收集所有员工ID
         Map<Integer, List<WorkRecord>> groupedByEmployee = new HashMap<Integer, List<WorkRecord>>();
+        Set<Integer> employeeIds = new HashSet<Integer>();
         for (WorkRecord record : records) {
             Integer empId = record.getEmployeeId();
+            employeeIds.add(empId);
             if (!groupedByEmployee.containsKey(empId)) {
                 groupedByEmployee.put(empId, new ArrayList<WorkRecord>());
             }
             groupedByEmployee.get(empId).add(record);
         }
 
-        // 3. 计算每个员工的统计数据
+        // 3. 一次性查询所有员工信息，存入缓存Map（性能优化：避免N+1查询）
+        Map<Integer, Employee> employeeCache = new HashMap<Integer, Employee>();
+        if (!employeeIds.isEmpty()) {
+            List<Employee> employees = employeeMapper.selectBatchIds(employeeIds);
+            for (Employee emp : employees) {
+                employeeCache.put(emp.getEmployeeId(), emp);
+            }
+            log.debug("批量查询员工信息，共 {} 人", employeeCache.size());
+        }
+
+        // 4. 计算每个员工的统计数据
         List<WorkloadStatisticsVO> result = new ArrayList<WorkloadStatisticsVO>();
-        
+
         for (Map.Entry<Integer, List<WorkRecord>> entry : groupedByEmployee.entrySet()) {
             Integer empId = entry.getKey();
             List<WorkRecord> empRecords = entry.getValue();
 
-            // 获取员工信息
-            Employee employee = employeeMapper.selectById(empId);
+            // 从缓存获取员工信息（避免重复查询）
+            Employee employee = employeeCache.get(empId);
             if (employee == null) {
+                log.warn("未找到员工信息，employeeId: {}", empId);
                 continue;
             }
 
@@ -69,10 +82,10 @@ public class StatisticsServiceImpl implements StatisticsService {
             vo.setEmployeeId(empId);
             vo.setEmployeeName(employee.getName());
             vo.setEmployeeRole(employee.getRole());
-            
+
             // 总任务数
             vo.setTotalTasks(empRecords.size());
-            
+
             // 按难度分类统计
             int diff1Count = 0;
             int diff2Count = 0;
@@ -112,14 +125,14 @@ public class StatisticsServiceImpl implements StatisticsService {
             } else {
                 vo.setAvgWorkloadPerDay(0.0);
             }
-            
-            // 详细记录列表（转换为 VO）
+
+            // 详细记录列表（转换为 VO，传入员工缓存避免重复查询）
             List<WorkRecordVO> detailVOs = new ArrayList<WorkRecordVO>();
             for (WorkRecord record : empRecords) {
-                detailVOs.add(convertToVO(record));
+                detailVOs.add(convertToVO(record, employeeCache));
             }
             vo.setDetails(detailVOs);
-            
+
             result.add(vo);
         }
 
@@ -127,12 +140,13 @@ public class StatisticsServiceImpl implements StatisticsService {
     }
 
     /**
-     * 将实体转换为VO
+     * 将实体转换为VO（优化版：使用员工缓存避免重复查询）
      *
      * @param record 工作记录实体
+     * @param employeeCache 员工信息缓存Map
      * @return 工作记录VO
      */
-    private WorkRecordVO convertToVO(WorkRecord record) {
+    private WorkRecordVO convertToVO(WorkRecord record, Map<Integer, Employee> employeeCache) {
         WorkRecordVO vo = new WorkRecordVO();
         vo.setRecordId(record.getRecordId());
         vo.setEmployeeId(record.getEmployeeId());
@@ -151,8 +165,8 @@ public class StatisticsServiceImpl implements StatisticsService {
         vo.setCreatedAt(record.getCreatedAt());
         vo.setUpdatedAt(record.getUpdatedAt());
 
-        // 获取员工姓名
-        Employee employee = employeeMapper.selectById(record.getEmployeeId());
+        // 从缓存获取员工姓名（避免重复查询数据库）
+        Employee employee = employeeCache.get(record.getEmployeeId());
         if (employee != null) {
             vo.setEmployeeName(employee.getName());
         }

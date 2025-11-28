@@ -117,7 +117,7 @@
                   @click="previewImage(report.imageUrl)"
                 >
                   <template v-if="report.imageUrl">
-                    <img :src="report.imageUrl" />
+                    <img v-lazy="report.imageUrl" />
                     <div class="hover-overlay"></div>
                   </template>
                   <template v-else>

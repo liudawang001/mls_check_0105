@@ -21,7 +21,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 工作记录服务实现类
@@ -254,25 +258,50 @@ public class WorkRecordServiceImpl implements WorkRecordService {
 
     /**
      * 将实体列表转换为VO列表
+     * 性能优化：批量查询员工信息，避免 N+1 查询问题
      *
      * @param records 实体列表
      * @return VO列表
      */
     private List<WorkRecordVO> convertToVOList(List<WorkRecord> records) {
+        if (records == null || records.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // 1. 收集所有员工ID（去重）
+        Set<Integer> employeeIds = new HashSet<>();
+        for (WorkRecord record : records) {
+            if (record.getEmployeeId() != null) {
+                employeeIds.add(record.getEmployeeId());
+            }
+        }
+
+        // 2. 一次性批量查询所有员工信息（性能优化：避免 N+1 查询）
+        Map<Integer, Employee> employeeCache = new HashMap<>();
+        if (!employeeIds.isEmpty()) {
+            List<Employee> employees = employeeMapper.selectBatchIds(employeeIds);
+            for (Employee emp : employees) {
+                employeeCache.put(emp.getEmployeeId(), emp);
+            }
+            log.debug("批量查询员工信息，共 {} 人", employeeCache.size());
+        }
+
+        // 3. 转换为 VO 列表，使用缓存的员工信息
         List<WorkRecordVO> voList = new ArrayList<>();
         for (WorkRecord record : records) {
-            voList.add(convertToVO(record));
+            voList.add(convertToVO(record, employeeCache));
         }
         return voList;
     }
 
     /**
-     * 将实体转换为VO
+     * 将实体转换为VO（带员工缓存，用于批量转换）
      *
      * @param record 工作记录实体
+     * @param employeeCache 员工信息缓存
      * @return 工作记录VO
      */
-    private WorkRecordVO convertToVO(WorkRecord record) {
+    private WorkRecordVO convertToVO(WorkRecord record, Map<Integer, Employee> employeeCache) {
         WorkRecordVO vo = new WorkRecordVO();
         vo.setRecordId(record.getRecordId());
         vo.setEmployeeId(record.getEmployeeId());
@@ -291,8 +320,8 @@ public class WorkRecordServiceImpl implements WorkRecordService {
         vo.setCreatedAt(record.getCreatedAt());
         vo.setUpdatedAt(record.getUpdatedAt());
 
-        // 获取员工姓名
-        Employee employee = employeeMapper.selectById(record.getEmployeeId());
+        // 从缓存获取员工姓名（性能优化：无需再次查询数据库）
+        Employee employee = employeeCache.get(record.getEmployeeId());
         if (employee != null) {
             vo.setEmployeeName(employee.getName());
         }
@@ -308,6 +337,24 @@ public class WorkRecordServiceImpl implements WorkRecordService {
         }
 
         return vo;
+    }
+
+    /**
+     * 将实体转换为VO（单条记录查询，用于 getById 等场景）
+     *
+     * @param record 工作记录实体
+     * @return 工作记录VO
+     */
+    private WorkRecordVO convertToVO(WorkRecord record) {
+        // 单条记录时，直接查询员工信息
+        Map<Integer, Employee> cache = new HashMap<>();
+        if (record.getEmployeeId() != null) {
+            Employee employee = employeeMapper.selectById(record.getEmployeeId());
+            if (employee != null) {
+                cache.put(employee.getEmployeeId(), employee);
+            }
+        }
+        return convertToVO(record, cache);
     }
 
     /**

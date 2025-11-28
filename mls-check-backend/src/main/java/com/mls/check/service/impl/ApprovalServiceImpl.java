@@ -16,8 +16,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 审核服务实现类
@@ -39,11 +41,27 @@ public class ApprovalServiceImpl implements ApprovalService {
     public List<WorkRecordVO> getDailyReports(LocalDate workDate, Integer employeeId, Integer isApproved) {
         // 调用 Mapper 查询
         List<WorkRecord> records = workRecordMapper.selectDailyReports(workDate, employeeId, isApproved);
-        
-        // 转换为 VO
+
+        // 收集所有员工ID，一次性批量查询（性能优化：避免N+1查询）
+        Set<Integer> employeeIds = new HashSet<Integer>();
+        for (WorkRecord record : records) {
+            employeeIds.add(record.getEmployeeId());
+        }
+
+        // 批量查询员工信息，存入缓存Map
+        Map<Integer, Employee> employeeCache = new HashMap<Integer, Employee>();
+        if (!employeeIds.isEmpty()) {
+            List<Employee> employees = employeeMapper.selectBatchIds(employeeIds);
+            for (Employee emp : employees) {
+                employeeCache.put(emp.getEmployeeId(), emp);
+            }
+            log.debug("批量查询员工信息，共 {} 人", employeeCache.size());
+        }
+
+        // 转换为 VO，传入员工缓存避免重复查询
         List<WorkRecordVO> voList = new ArrayList<WorkRecordVO>();
         for (WorkRecord record : records) {
-            voList.add(convertToVO(record));
+            voList.add(convertToVO(record, employeeCache));
         }
         return voList;
     }
@@ -112,12 +130,13 @@ public class ApprovalServiceImpl implements ApprovalService {
     }
 
     /**
-     * 将实体转换为VO
+     * 将实体转换为VO（优化版：使用员工缓存避免重复查询）
      *
      * @param record 工作记录实体
+     * @param employeeCache 员工信息缓存Map
      * @return 工作记录VO
      */
-    private WorkRecordVO convertToVO(WorkRecord record) {
+    private WorkRecordVO convertToVO(WorkRecord record, Map<Integer, Employee> employeeCache) {
         WorkRecordVO vo = new WorkRecordVO();
         vo.setRecordId(record.getRecordId());
         vo.setEmployeeId(record.getEmployeeId());
@@ -136,8 +155,8 @@ public class ApprovalServiceImpl implements ApprovalService {
         vo.setCreatedAt(record.getCreatedAt());
         vo.setUpdatedAt(record.getUpdatedAt());
 
-        // 获取员工姓名
-        Employee employee = employeeMapper.selectById(record.getEmployeeId());
+        // 从缓存获取员工姓名（避免重复查询数据库）
+        Employee employee = employeeCache.get(record.getEmployeeId());
         if (employee != null) {
             vo.setEmployeeName(employee.getName());
         }

@@ -49,6 +49,7 @@ function handleClick() {
         :src="imageUrl"
         fit="cover"
         :preview-src-list="[]"
+        lazy
       >
         <template #error>
           <div class="image-error">

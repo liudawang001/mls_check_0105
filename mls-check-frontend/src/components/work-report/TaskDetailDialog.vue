@@ -355,7 +355,7 @@ function getDifficultyTagType(difficulty) {
           <!-- 查看模式：可预览大图 -->
           <template v-else>
             <div class="image-view-wrapper">
-              <el-image :src="displayImageUrl" fit="contain" :preview-src-list="[imageUrl]">
+              <el-image :src="displayImageUrl" fit="contain" :preview-src-list="[imageUrl]" lazy>
                 <template #error>
                   <div class="image-error">
                     <el-icon :size="64"><Picture /></el-icon>
