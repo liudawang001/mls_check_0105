@@ -75,7 +75,7 @@ app:
   # 图片上传配置
   upload:
     # 图片存储根目录
-    base-path: D:/mls_check_pic
+    base-path: D:/MLS_check/mls_check_pic
     # 允许的图片格式（逗号分隔）
     allowed-types: jpg,jpeg,png,gif,bmp
     # 最大文件大小（MB）

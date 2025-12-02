@@ -1,6 +1,6 @@
 /**
  * 应用入口文件
- * 设计部工作量考核系统 - 前端
+ * 工作量汇报系统 - 前端
  */
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'

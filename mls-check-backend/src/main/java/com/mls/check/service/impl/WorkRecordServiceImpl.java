@@ -226,10 +226,7 @@ public class WorkRecordServiceImpl implements WorkRecordService {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "工作记录不存在");
         }
 
-        // 检查审核状态：已审核的记录不允许删除
-        if (record.getIsApproved() != null && record.getIsApproved() == 1) {
-            throw new BusinessException(ResultCode.OPERATION_FAILED, "已审核的记录不允许删除");
-        }
+        // 已审核的记录也允许删除（主管有权限删除已审核的任务）
 
         // 保存图片名称，用于后续删除特征数据
         String imageName = record.getImageName();

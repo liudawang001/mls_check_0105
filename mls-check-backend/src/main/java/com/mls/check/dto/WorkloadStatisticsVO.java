@@ -63,6 +63,11 @@ public class WorkloadStatisticsVO implements Serializable {
     private Double avgWorkloadPerDay;
 
     /**
+     * 其他工作内容列表（多条用换行分隔）
+     */
+    private String otherWorkContents;
+
+    /**
      * 详细记录列表
      */
     private List<WorkRecordVO> details;

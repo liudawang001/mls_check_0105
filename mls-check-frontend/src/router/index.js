@@ -91,8 +91,8 @@ const router = createRouter({
 // 路由守卫：登录验证和权限验证
 router.beforeEach((to, from, next) => {
   // 设置页面标题
-  const title = to.meta.title || '设计部工作量考核系统'
-  document.title = `${title} - 设计部工作量考核系统`
+  const title = to.meta.title || '工作量汇报系统'
+  document.title = `${title} - 工作量汇报系统`
 
   // 获取用户登录状态
   const userInfoStr = localStorage.getItem('userInfo')

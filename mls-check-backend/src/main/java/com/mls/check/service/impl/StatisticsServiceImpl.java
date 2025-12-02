@@ -41,6 +41,9 @@ public class StatisticsServiceImpl implements StatisticsService {
         // 1. 查询时间范围内的所有任务记录（不包括其他工作）
         List<WorkRecord> records = workRecordMapper.selectByDateRange(startDate, endDate, employeeId);
 
+        // 1.1 查询时间范围内的其他工作记录
+        List<WorkRecord> otherWorkRecords = workRecordMapper.selectOtherWorkByDateRange(startDate, endDate, employeeId);
+
         // 2. 按员工分组，同时收集所有员工ID
         Map<Integer, List<WorkRecord>> groupedByEmployee = new HashMap<Integer, List<WorkRecord>>();
         Set<Integer> employeeIds = new HashSet<Integer>();
@@ -51,6 +54,17 @@ public class StatisticsServiceImpl implements StatisticsService {
                 groupedByEmployee.put(empId, new ArrayList<WorkRecord>());
             }
             groupedByEmployee.get(empId).add(record);
+        }
+
+        // 2.1 按员工分组其他工作记录
+        Map<Integer, List<WorkRecord>> otherWorkByEmployee = new HashMap<Integer, List<WorkRecord>>();
+        for (WorkRecord record : otherWorkRecords) {
+            Integer empId = record.getEmployeeId();
+            employeeIds.add(empId); // 确保只有其他工作的员工也被统计
+            if (!otherWorkByEmployee.containsKey(empId)) {
+                otherWorkByEmployee.put(empId, new ArrayList<WorkRecord>());
+            }
+            otherWorkByEmployee.get(empId).add(record);
         }
 
         // 3. 一次性查询所有员工信息，存入缓存Map（性能优化：避免N+1查询）
@@ -66,9 +80,11 @@ public class StatisticsServiceImpl implements StatisticsService {
         // 4. 计算每个员工的统计数据
         List<WorkloadStatisticsVO> result = new ArrayList<WorkloadStatisticsVO>();
 
-        for (Map.Entry<Integer, List<WorkRecord>> entry : groupedByEmployee.entrySet()) {
-            Integer empId = entry.getKey();
-            List<WorkRecord> empRecords = entry.getValue();
+        for (Integer empId : employeeIds) {
+            List<WorkRecord> empRecords = groupedByEmployee.get(empId);
+            if (empRecords == null) {
+                empRecords = new ArrayList<WorkRecord>();
+            }
 
             // 从缓存获取员工信息（避免重复查询）
             Employee employee = employeeCache.get(empId);
@@ -124,6 +140,23 @@ public class StatisticsServiceImpl implements StatisticsService {
                 vo.setAvgWorkloadPerDay(totalWorkload / actualWorkDays);
             } else {
                 vo.setAvgWorkloadPerDay(0.0);
+            }
+
+            // 拼接其他工作内容
+            List<WorkRecord> empOtherWorks = otherWorkByEmployee.get(empId);
+            if (empOtherWorks != null && !empOtherWorks.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < empOtherWorks.size(); i++) {
+                    WorkRecord otherWork = empOtherWorks.get(i);
+                    if (otherWork.getOtherWorkContent() != null && !otherWork.getOtherWorkContent().isEmpty()) {
+                        if (sb.length() > 0) {
+                            sb.append("\n");
+                        }
+                        // 格式：日期 + 内容
+                        sb.append(otherWork.getWorkDate()).append(": ").append(otherWork.getOtherWorkContent());
+                    }
+                }
+                vo.setOtherWorkContents(sb.toString());
             }
 
             // 详细记录列表（转换为 VO，传入员工缓存避免重复查询）

@@ -33,7 +33,7 @@ import AppSidebar from './AppSidebar.vue'
 }
 
 .app-sidebar {
-  width: 200px;
+  width: 250px;
   height: 100%;
   flex-shrink: 0;
 }

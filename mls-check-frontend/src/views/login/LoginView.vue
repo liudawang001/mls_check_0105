@@ -1,7 +1,7 @@
 <script setup>
 /**
  * 登录页面 - 商务办公风格
- * 设计部工作量考核系统
+ * 工作量汇报系统
  */
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
@@ -67,7 +67,7 @@ async function handleLogin() {
           <h2 class="brand-name">MLS Design</h2>
         </div>
         <div class="slogan-area">
-          <h1 class="main-slogan">设计部工作量<br>考核管理系统</h1>
+          <h1 class="main-slogan">设计部工作量<br>汇报管理系统</h1>
           <p class="sub-slogan">高效 · 精准 · 专业</p>
           <p class="description">
             全方位的数据统计与绩效分析平台，助力团队效能提升。

@@ -66,8 +66,10 @@ function handleMenuSelect(index) {
   <div class="app-sidebar">
     <!-- 系统Logo -->
     <div class="sidebar-logo">
-      <el-icon :size="28"><Grid /></el-icon>
-      <span class="logo-text">考核系统</span>
+      <div class="logo-icon">
+        <el-icon :size="24"><Grid /></el-icon>
+      </div>
+      <span class="logo-text">工作量汇报系统</span>
     </div>
 
     <!-- 菜单 -->
@@ -94,27 +96,42 @@ function handleMenuSelect(index) {
 .app-sidebar {
   width: 100%;
   height: 100%;
-  background-color: #304156;
+  background: #111827; /* Deep dark background */
   display: flex;
   flex-direction: column;
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .sidebar-logo {
-  height: 60px;
+  height: 64px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background-color: #263445;
+  padding: 0 20px;
+  background: transparent;
   color: #fff;
+  margin-bottom: 8px;
 
-  .el-icon {
-    color: #409EFF;
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+
+    .el-icon {
+      color: #fff;
+    }
   }
 
   .logo-text {
-    margin-left: 10px;
     font-size: 18px;
     font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #f3f4f6;
   }
 }
 
@@ -122,21 +139,38 @@ function handleMenuSelect(index) {
   flex: 1;
   border-right: none;
   background-color: transparent;
+  padding: 0 12px;
 
   :deep(.el-menu-item) {
-    color: #bfcbd9;
+    height: 48px;
+    line-height: 48px;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    color: #9ca3af;
+    
+    .el-icon {
+      color: inherit;
+      font-size: 18px;
+      margin-right: 12px;
+    }
+
+    span {
+      font-weight: 500;
+    }
     
     &:hover {
-      background-color: #263445;
+      background-color: rgba(255, 255, 255, 0.05);
+      color: #f3f4f6;
     }
 
     &.is-active {
-      color: #409EFF;
-      background-color: #263445;
-    }
-
-    .el-icon {
-      color: inherit;
+      background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+      
+      .el-icon {
+        color: #fff;
+      }
     }
   }
 }

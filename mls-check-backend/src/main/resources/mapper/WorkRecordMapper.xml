@@ -58,5 +58,17 @@
         ORDER BY employee_id, work_date DESC
     </select>
 
+    <!-- 查询日期区间内的其他工作记录 -->
+    <select id="selectOtherWorkByDateRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM work_records
+        WHERE work_date BETWEEN #{startDate} AND #{endDate}
+        AND is_other_work = 1
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        ORDER BY employee_id, work_date DESC
+    </select>
+
 </mapper>
 

@@ -71,5 +71,17 @@ public interface WorkRecordMapper extends BaseMapper<WorkRecord> {
     List<WorkRecord> selectByDateRange(@Param("startDate") LocalDate startDate,
                                        @Param("endDate") LocalDate endDate,
                                        @Param("employeeId") Integer employeeId);
+
+    /**
+     * 查询日期区间内的其他工作记录
+     *
+     * @param startDate  开始日期
+     * @param endDate    结束日期
+     * @param employeeId 员工ID（可选）
+     * @return 其他工作记录列表
+     */
+    List<WorkRecord> selectOtherWorkByDateRange(@Param("startDate") LocalDate startDate,
+                                                @Param("endDate") LocalDate endDate,
+                                                @Param("employeeId") Integer employeeId);
 }
 

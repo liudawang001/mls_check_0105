@@ -122,6 +122,7 @@
               <el-icon class="info-icon"><InfoFilled /></el-icon>
             </el-tooltip>
           </div>
+          <div class="col-other-work">其他工作</div>
           <div class="col-action">详情</div>
         </div>
 
@@ -171,6 +172,30 @@
               <!-- 日均工作量 -->
               <div class="col-avg-workload">
                 <div class="avg-workload-badge">{{ stat.avgWorkloadPerDay.toFixed(2) }}</div>
+              </div>
+
+              <!-- 其他工作 -->
+              <div class="col-other-work" @click.stop>
+                <el-popover
+                  v-if="stat.otherWorkContents"
+                  placement="bottom"
+                  :width="280"
+                  trigger="click"
+                >
+                  <template #reference>
+                    <div class="other-work-trigger">
+                      <span class="other-work-preview">{{ getOtherWorkPreview(stat.otherWorkContents) }}</span>
+                      <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
+                    </div>
+                  </template>
+                  <div class="other-work-dropdown">
+                    <div class="other-work-title">其他工作内容</div>
+                    <div class="other-work-list">
+                      {{ stat.otherWorkContents }}
+                    </div>
+                  </div>
+                </el-popover>
+                <span v-else class="no-other-work">-</span>
               </div>
 
               <!-- 展开按钮 -->
@@ -252,7 +277,54 @@
             </transition>
           </div>
         </div>
-        
+
+        <!-- 汇总行 -->
+        <div v-if="statisticsList.length > 0 && summaryData" class="summary-row-wrapper">
+          <div class="summary-row no-checkbox">
+            <!-- 汇总标识 -->
+            <div class="col-employee">
+              <div class="avatar">
+                <span>Σ</span>
+              </div>
+              <div class="info">
+                <div class="name">汇总</div>
+                <div class="role">共 {{ summaryData.employeeCount }} 人</div>
+              </div>
+            </div>
+
+            <!-- 总任务 -->
+            <div class="col-tasks">
+              <span class="count">{{ summaryData.totalTasks }}</span>
+              <span class="unit">个</span>
+            </div>
+
+            <!-- 难度分布 -->
+            <div class="col-difficulty">
+              <div class="diff-badge green">{{ summaryData.diff1Count }}</div>
+              <div class="diff-badge orange">{{ summaryData.diff2Count }}</div>
+              <div class="diff-badge red">{{ summaryData.diff3Count }}</div>
+            </div>
+
+            <!-- 总工作量 -->
+            <div class="col-workload">
+              <div class="workload-badge">{{ summaryData.totalWorkload.toFixed(1) }}</div>
+            </div>
+
+            <!-- 日均工作量 -->
+            <div class="col-avg-workload">
+              <div class="avg-workload-badge">{{ summaryData.avgWorkloadPerDay.toFixed(2) }}</div>
+            </div>
+
+            <!-- 其他工作占位 -->
+            <div class="col-other-work">
+              <span class="no-other-work">-</span>
+            </div>
+
+            <!-- 占位 -->
+            <div class="col-action"></div>
+          </div>
+        </div>
+
         <!-- 空状态 -->
         <div v-else class="empty-state">
           <el-empty description="暂无统计数据" />
@@ -352,6 +424,49 @@ const isLast30Days = computed(() => {
 
   return queryParams.value.startDate === startStr && queryParams.value.endDate === endStr
 })
+
+// 汇总数据计算
+const summaryData = computed(() => {
+  if (!statisticsList.value || statisticsList.value.length === 0) {
+    return null
+  }
+
+  const summary = {
+    totalTasks: 0,
+    diff1Count: 0,
+    diff2Count: 0,
+    diff3Count: 0,
+    totalWorkload: 0,
+    avgWorkloadPerDay: 0,
+    employeeCount: statisticsList.value.length
+  }
+
+  statisticsList.value.forEach(stat => {
+    summary.totalTasks += stat.totalTasks || 0
+    summary.diff1Count += stat.diff1Count || 0
+    summary.diff2Count += stat.diff2Count || 0
+    summary.diff3Count += stat.diff3Count || 0
+    summary.totalWorkload += stat.totalWorkload || 0
+  })
+
+  // 计算日均工作量（总工作量 / 工作人数）
+  if (summary.employeeCount > 0) {
+    summary.avgWorkloadPerDay = summary.totalWorkload / summary.employeeCount
+  }
+
+  return summary
+})
+
+// 获取其他工作预览文本（截取前15个字符）
+const getOtherWorkPreview = (content) => {
+  if (!content) return ''
+  // 取第一行，最多15个字符
+  const firstLine = content.split('\n')[0]
+  if (firstLine.length > 15) {
+    return firstLine.substring(0, 15) + '...'
+  }
+  return firstLine + (content.includes('\n') ? '...' : '')
+}
 
 // 设置当天（使用立即执行，按钮点击是明确意图）
 const setToday = () => {
@@ -599,6 +714,11 @@ const exportToPDF = async () => {
       }
 
       // ========== 构建员工完整信息的HTML（包括统计表格和详细记录文本） ==========
+      // 格式化其他工作内容用于PDF显示
+      const otherWorkForPDF = stat.otherWorkContents
+        ? stat.otherWorkContents.replace(/\n/g, '<br>')
+        : '-'
+
       let employeeHTML = `
         <h2 style="font-size: 20px; color: #2563eb; margin: 0 0 15px 0; font-weight: bold;">${i + 1}. ${stat.employeeName} (${getRoleName(stat.employeeRole)})</h2>
         <table style="width: 100%; border-collapse: collapse; font-size: 15px; margin-bottom: 15px;">
@@ -610,6 +730,7 @@ const exportToPDF = async () => {
               <th style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">3.0</th>
               <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">总工作量</th>
               <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">日均工作量</th>
+              <th style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold;">其他工作</th>
             </tr>
           </thead>
           <tbody>
@@ -620,6 +741,7 @@ const exportToPDF = async () => {
               <td style="padding: 12px; text-align: center; border: 1px solid #e5e7eb; background-color: #fecaca;">${stat.diff3Count || 0}</td>
               <td style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold; color: #2563eb;">${stat.totalWorkload.toFixed(1)}</td>
               <td style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-weight: bold; color: #15803d;">${stat.avgWorkloadPerDay.toFixed(2)}</td>
+              <td style="padding: 12px; text-align: left; border: 1px solid #e5e7eb; font-size: 13px; color: #4b5563;">${otherWorkForPDF}</td>
             </tr>
           </tbody>
         </table>
@@ -1099,7 +1221,7 @@ onMounted(() => {
 /* Header Row */
 .stats-header {
   display: grid;
-  grid-template-columns: 50px 3fr 2fr 4fr 2fr 2fr 1fr;
+  grid-template-columns: 50px 2.5fr 1.5fr 3fr 1.5fr 1.5fr 2.5fr 1fr;
   padding: 1rem 1.5rem;
   background-color: #f9fafb;
   border-bottom: 1px solid #f3f4f6;
@@ -1112,7 +1234,7 @@ onMounted(() => {
 
   /* 没有勾选框时的布局 */
   &.no-checkbox {
-    grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
+    grid-template-columns: 2.5fr 1.5fr 3fr 1.5fr 1.5fr 2.5fr 1fr;
   }
 
   .col-checkbox {
@@ -1126,7 +1248,7 @@ onMounted(() => {
     text-align: center;
   }
 
-  .col-tasks, .col-workload, .col-avg-workload, .col-action {
+  .col-tasks, .col-workload, .col-avg-workload, .col-other-work, .col-action {
     text-align: center;
   }
 
@@ -1142,6 +1264,124 @@ onMounted(() => {
   }
 }
 
+/* Summary Row - 汇总行样式 */
+.summary-row-wrapper {
+  border-top: 2px solid #e5e7eb;
+  background-color: #f0f9ff;
+}
+
+.summary-row {
+  display: grid;
+  grid-template-columns: 50px 2.5fr 1.5fr 3fr 1.5fr 1.5fr 2.5fr 1fr;
+  padding: 1rem 1.5rem;
+  align-items: center;
+
+  &.no-checkbox {
+    grid-template-columns: 2.5fr 1.5fr 3fr 1.5fr 1.5fr 2.5fr 1fr;
+  }
+
+  .col-employee {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-left: 1rem;
+
+    .avatar {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 9999px;
+      background-color: #3b82f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .info {
+      .name {
+        font-weight: 500;
+        color: #1f2937;
+      }
+      .role {
+        font-size: 0.75rem;
+        color: #6b7280;
+      }
+    }
+  }
+
+  .col-tasks {
+    text-align: center;
+    .count {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: #374151;
+    }
+    .unit {
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-left: 0.125rem;
+    }
+  }
+
+  .col-difficulty {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+    padding: 0 1rem;
+
+    .diff-badge {
+      text-align: center;
+      padding: 0.25rem;
+      border-radius: 0.25rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+
+      &.green { background-color: #ecfdf5; color: #059669; border: 1px solid #d1fae5; }
+      &.orange { background-color: #fff7ed; color: #ea580c; border: 1px solid #ffedd5; }
+      &.red { background-color: #fef2f2; color: #dc2626; border: 1px solid #fee2e2; }
+    }
+  }
+
+  .col-workload {
+    text-align: center;
+    .workload-badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      background-color: #eff6ff;
+      color: #1d4ed8;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 0.875rem;
+    }
+  }
+
+  .col-avg-workload {
+    text-align: center;
+    .avg-workload-badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      background-color: #f0fdf4;
+      color: #15803d;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 0.875rem;
+    }
+  }
+
+  .col-other-work {
+    text-align: center;
+    .no-other-work {
+      color: #9ca3af;
+    }
+  }
+
+  .col-action {
+    text-align: center;
+  }
+}
+
 /* Stats Row */
 .stats-row-wrapper {
   border-bottom: 1px solid #f3f4f6;
@@ -1152,7 +1392,7 @@ onMounted(() => {
 
 .stats-row {
   display: grid;
-  grid-template-columns: 50px 3fr 2fr 4fr 2fr 2fr 1fr;
+  grid-template-columns: 50px 2.5fr 1.5fr 3fr 1.5fr 1.5fr 2.5fr 1fr;
   padding: 1rem 1.5rem;
   align-items: center;
   cursor: pointer;
@@ -1160,7 +1400,7 @@ onMounted(() => {
 
   /* 没有勾选框时的布局 */
   &.no-checkbox {
-    grid-template-columns: 3fr 2fr 4fr 2fr 2fr 1fr;
+    grid-template-columns: 2.5fr 1.5fr 3fr 1.5fr 1.5fr 2.5fr 1fr;
   }
 
   &:hover {
@@ -1262,6 +1502,50 @@ onMounted(() => {
       color: #15803d;
       border-radius: 9999px;
       font-weight: 700;
+      font-size: 0.875rem;
+    }
+  }
+
+  .col-other-work {
+    text-align: center;
+    padding: 0 0.5rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    .other-work-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      background-color: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+
+      &:hover {
+        background-color: #e0f2fe;
+        border-color: #7dd3fc;
+      }
+
+      .other-work-preview {
+        font-size: 0.75rem;
+        color: #0369a1;
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .dropdown-icon {
+        font-size: 12px;
+        color: #0ea5e9;
+      }
+    }
+
+    .no-other-work {
+      color: #9ca3af;
       font-size: 0.875rem;
     }
   }
@@ -1494,6 +1778,44 @@ onMounted(() => {
     max-height: 100%;
     border-radius: 0.25rem;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* 其他工作下拉框样式 */
+.other-work-dropdown {
+  .other-work-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #374151;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .other-work-list {
+    font-size: 0.8rem;
+    color: #4b5563;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 200px;
+    overflow-y: auto;
+
+    /* 自定义滚动条 */
+    &::-webkit-scrollbar {
+      width: 4px;
+    }
+    &::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 2px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 2px;
+    }
+    &::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
   }
 }
 
