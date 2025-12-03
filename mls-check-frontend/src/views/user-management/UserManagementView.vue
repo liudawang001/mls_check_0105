@@ -209,7 +209,8 @@ const formRules = computed(() => ({
 const loadUserList = async () => {
   loading.value = true
   try {
-    const res = await getEmployeeList({})
+    // 只查询启用状态的用户（is_active=1），已删除的用户不显示
+    const res = await getEmployeeList({ isActive: 1 })
     if (res.code === 200) {
       userList.value = res.data || []
     } else {

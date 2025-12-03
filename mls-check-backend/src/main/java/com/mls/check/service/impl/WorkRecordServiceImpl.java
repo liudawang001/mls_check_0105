@@ -17,7 +17,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -323,9 +326,9 @@ public class WorkRecordServiceImpl implements WorkRecordService {
             vo.setEmployeeName(employee.getName());
         }
 
-        // 生成图片访问URL
+        // 生成图片访问URL（对文件名进行URL编码，处理#等特殊字符）
         if (record.getImagePath() != null && !record.getImagePath().isEmpty()) {
-            vo.setImageUrl("/api/files/image/" + record.getImagePath());
+            vo.setImageUrl("/api/files/image/" + encodeUrlPath(record.getImagePath()));
         }
 
         // 设置难度标签
@@ -371,6 +374,28 @@ public class WorkRecordServiceImpl implements WorkRecordService {
             return "中等";
         } else {
             return "简单";
+        }
+    }
+
+    /**
+     * 对URL路径进行编码
+     * 处理文件名中的特殊字符（如 #、%、空格等）
+     *
+     * @param path 原始路径
+     * @return 编码后的路径
+     */
+    private String encodeUrlPath(String path) {
+        if (path == null || path.isEmpty()) {
+            return path;
+        }
+        try {
+            // URL编码，然后将 + 替换回空格的编码 %20（URLEncoder会将空格编码为+）
+            String encoded = URLEncoder.encode(path, StandardCharsets.UTF_8.name());
+            // 将 + 替换为 %20（更标准的空格编码）
+            return encoded.replace("+", "%20");
+        } catch (UnsupportedEncodingException e) {
+            log.warn("URL编码失败，使用原始路径: {}", path);
+            return path;
         }
     }
 }
