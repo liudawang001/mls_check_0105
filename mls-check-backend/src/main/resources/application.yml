@@ -16,7 +16,7 @@ spring:
   # 数据源配置
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://47.110.46.27:3306/mls_check_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://192.168.0.79:3306/mls_check_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: mls01
     password: 12345@Mls
     # HikariCP 连接池配置（优化版）
@@ -75,7 +75,7 @@ app:
   # 图片上传配置
   upload:
     # 图片存储根目录
-    base-path: D:/MLS_check/mls_check_pic
+    base-path: G:\A_Projects\MLS_check\mls_check_pic
     # 允许的图片格式（逗号分隔）
     allowed-types: jpg,jpeg,png,gif,bmp
     # 最大文件大小（MB）
@@ -107,7 +107,7 @@ app:
 docker:
   image-search:
     # Docker 特征提取服务地址
-    url: http://192.168.1.78:5000
+    url: http://192.168.0.79:5000
     # 连接超时时间（毫秒）
     connect-timeout: 30000
     # 读取超时时间（毫秒）

@@ -44,6 +44,13 @@ const allMenuItems = [
     icon: 'Setting',
     roles: ['admin'] // 仅系统管理员可见
   }
+  ,
+  {
+    index: '/picture-search',
+    title: '图片查询',
+    icon: 'Picture',
+    roles: ['employee', 'manager', 'admin'] // 所有角色可见
+  }
 ]
 
 // 根据角色过滤菜单项

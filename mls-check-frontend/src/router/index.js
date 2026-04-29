@@ -73,6 +73,16 @@ const routes = [
           roles: ['admin']
         }
       }
+      ,
+      {
+        path: 'picture-search',
+        name: 'PictureSearch',
+        component: () => import('@/views/picture-search/PictureSearch.vue'),
+        meta: {
+          title: '图片查询',
+          icon: 'Picture'
+        }
+      }
     ]
   },
   // 404 页面

@@ -1,0 +1,44 @@
+# 本地开发/调试配置（激活方式：启动时指定 profile=local）
+# 使用方法示例：
+#  mvn -Dspring-boot.run.profiles=local spring-boot:run
+#  或 java -jar -Dspring.profiles.active=local target/mls-check-backend.jar
+
+# 说明：此文件只用于本地开发，故意不修改默认 application.yml。
+
+spring:
+  datasource:
+    # 本地 MySQL（建议使用 docker-compose 启动本地 MySQL）
+    url: jdbc:mysql://127.0.0.1:3306/test_01?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: mls01
+    password: 123456
+    hikari:
+      # 本地调试适当降低连接池大小
+      maximum-pool-size: 10
+      minimum-idle: 1
+      connection-timeout: 30000
+
+# 本地上传目录（保持与 main 配置一致或改为本地路径）
+app:
+  upload:
+    base-path: D:/MLS_check/mls_check_pic
+    allowed-types: jpg,jpeg,png,gif,bmp
+    max-size: 10
+  feature:
+    enabled: true
+    async: true
+
+# 本地 Docker 算法服务（如果你用 mock 服务或本地算法容器，指向 localhost）
+docker:
+  image-search:
+    url: http://localhost:5000
+    connect-timeout: 30000
+    read-timeout: 60000
+
+# 调试时可能需要调整日志级别（可覆盖默认）
+logging:
+  level:
+    com.mls.check: DEBUG
+
+
+
+
